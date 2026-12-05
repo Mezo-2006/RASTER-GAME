@@ -190,10 +190,21 @@ int main(int argc, char** argv) {
     glutSetOption(GLUT_MULTISAMPLE, 8);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_MULTISAMPLE);
     if (!glutGet(GLUT_DISPLAY_MODE_POSSIBLE)) glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);
-    glutInitWindowSize(config::kWindowWidth, config::kWindowHeight);
-    glutInitWindowPosition(
-        std::max(0, (glutGet(GLUT_SCREEN_WIDTH) - config::kWindowWidth) / 2),
-        std::max(0, (glutGet(GLUT_SCREEN_HEIGHT) - config::kWindowHeight) / 2));
+    // Start with the largest 16:9 window that comfortably fits the screen. The
+    // screenshot tour always uses the logical 1280 x 720.
+    const int screenWidth = glutGet(GLUT_SCREEN_WIDTH);
+    const int screenHeight = glutGet(GLUT_SCREEN_HEIGHT);
+    float scale = 1.0f;
+    if (!app().tour && screenWidth > 0 && screenHeight > 0) {
+        scale = std::min(0.90f * static_cast<float>(screenWidth) / config::kWorldWidth,
+                         0.84f * static_cast<float>(screenHeight) / config::kWorldHeight);
+        scale = std::max(0.5f, std::min(scale, 2.0f));
+    }
+    const int width = static_cast<int>(config::kWorldWidth * scale);
+    const int height = static_cast<int>(config::kWorldHeight * scale);
+    glutInitWindowSize(width, height);
+    glutInitWindowPosition(std::max(0, (screenWidth - width) / 2),
+                           std::max(0, (screenHeight - height) / 2));
     glutCreateWindow("RASTER: Draw to Survive");
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
     glutSetCursor(GLUT_CURSOR_CROSSHAIR);

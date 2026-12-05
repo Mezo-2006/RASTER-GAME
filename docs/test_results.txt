@@ -1,0 +1,92 @@
+RASTER automated test run - 2026-12-05 20:56
+Compiler: g++.exe (Rev7, Built by MSYS2 project) 16.2.0
+Commit: c705938
+
+== RasterTests ==
+[PASS] bresenham_horizontal
+[PASS] bresenham_vertical
+[PASS] bresenham_diagonal
+[PASS] bresenham_known_pixels_positive_slope
+[PASS] bresenham_negative_slope
+[PASS] bresenham_reversed_endpoints
+[PASS] bresenham_all_eight_octants
+[PASS] bresenham_exhaustive_neighbourhood
+[PASS] bresenham_identical_endpoints
+[PASS] bresenham_trace_matches_line
+[PASS] circle_radius_zero
+[PASS] circle_radius_one
+[PASS] circle_multiple_radii_lie_on_circumference
+[PASS] circle_eight_way_symmetry
+[PASS] circle_has_no_gaps_and_no_duplicates
+[PASS] circle_center_translation
+[PASS] circle_rejects_negative_radius
+[PASS] circle_maximum_radius
+[PASS] circle_initial_decision_parameter
+[PASS] circle_octant_classification
+[PASS] bezier_endpoints
+[PASS] bezier_midpoint_value
+[PASS] bezier_straight_line_configuration
+[PASS] bezier_sample_count
+[PASS] bezier_trajectory_is_smooth
+[PASS] bezier_degenerate_control_points
+[PASS] bezier_tangent_direction
+[PASS] bezier_arc_length_gives_constant_speed
+[PASS] viewport_exact_window
+[PASS] viewport_letterbox_and_pillarbox
+[PASS] mouse_mapping_flips_y_and_scales
+[PASS] mouse_mapping_rejects_letterbox_clicks
+RasterTests: 32 tests, 0 failed, 4273 checks
+
+== CollisionTests ==
+[PASS] circle_circle
+[PASS] aabb_aabb
+[PASS] circle_aabb
+[PASS] segment_circle
+[PASS] swept_circles_catch_tunnelling
+[PASS] shield_blocks_inward_and_outward_crossings
+[PASS] shield_cannot_be_tunnelled
+[PASS] laser_hit_region_follows_raster_pixels
+[PASS] laser_zero_length_is_safe
+CollisionTests: 9 tests, 0 failed, 38 checks
+
+== GameplayTests ==
+[PASS] energy_consumption
+[PASS] shield_cost_scales_with_radius
+[PASS] energy_regeneration_and_cap
+[PASS] insufficient_energy_is_refused_with_feedback
+[PASS] laser_damages_each_enemy_once
+[PASS] laser_destroys_enemies_and_scores
+[PASS] laser_too_short_costs_nothing
+[PASS] shield_blocks_fast_enemy_projectile
+[PASS] shield_does_not_block_player_bullets
+[PASS] shield_durability_runs_out
+[PASS] shield_expires_after_its_lifetime
+[PASS] shield_limit
+[PASS] shield_stops_a_diving_enemy
+[PASS] missile_follows_the_curve_and_arrives
+[PASS] missile_hits_enemy_on_its_path_with_splash
+[PASS] player_bullet_destroys_enemy
+[PASS] enemy_projectile_damages_core
+[PASS] enemy_reaching_core_damages_it
+[PASS] player_damage_and_lives
+[PASS] player_stays_inside_arena
+[PASS] score_combo_and_high_score
+[PASS] wave_spawns_on_a_timer
+[PASS] waves_get_harder
+[PASS] menu_flow
+[PASS] pause_freezes_simulation
+[PASS] large_delta_time_is_clamped
+[PASS] held_keys_move_smoothly
+[PASS] weapon_selection_and_cancel
+[PASS] four_clicks_launch_a_missile
+[PASS] mouse_drag_casts_weapons
+[PASS] letterbox_clicks_and_hud_cards_do_not_draw
+[PASS] resized_window_maps_mouse_correctly
+[PASS] wave_complete_then_next_wave
+[PASS] clearing_every_wave_wins
+[PASS] core_destruction_ends_the_game
+[PASS] losing_all_lives_ends_the_game
+[PASS] restart_resets_everything
+[PASS] boss_wave_attacks
+GameplayTests: 38 tests, 0 failed, 285 checks
+

@@ -14,7 +14,7 @@ namespace raster {
 namespace gfx {
 
 // Letterboxed viewport + gluOrtho2D. Call from the GLUT reshape callback.
-void applyProjection(const Viewport& viewport, int windowWidth, int windowHeight);
+void applyProjection(const Viewport& viewport);
 // Window pixels per world unit; used to scale point sizes and line widths.
 float pixelScale();
 

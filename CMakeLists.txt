@@ -23,8 +23,19 @@ add_library(raster_core STATIC
     src/math/Viewport.cpp
     src/graphics/RasterAlgorithms.cpp
     src/entities/Player.cpp
+    src/graphics/ParticleSystem.cpp
     src/entities/Enemy.cpp
+    src/weapons/Laser.cpp
+    src/weapons/Shield.cpp
+    src/weapons/BezierMissile.cpp
+    src/systems/CollisionSystem.cpp
+    src/systems/CombatSystem.cpp
+    src/systems/BossController.cpp
+    src/systems/WaveManager.cpp
+    src/ui/MenuLayout.cpp
+    src/core/World.cpp
     src/core/Game.cpp
+    src/core/DemoTour.cpp
 )
 target_include_directories(raster_core PUBLIC ${CMAKE_SOURCE_DIR}/include)
 
@@ -40,6 +51,10 @@ add_executable(RASTER
     src/main.cpp
     src/graphics/Renderer.cpp
     src/graphics/SceneRenderer.cpp
+    src/graphics/EffectsRenderer.cpp
+    src/graphics/XRayOverlay.cpp
+    src/ui/Hud.cpp
+    src/ui/Screens.cpp
     src/ui/UIManager.cpp
 )
 target_link_libraries(RASTER PRIVATE raster_core)
@@ -70,7 +85,7 @@ endif()
 # ---- Tests -------------------------------------------------------------------
 if(RASTER_BUILD_TESTS)
     enable_testing()
-    foreach(suite RasterTests)
+    foreach(suite RasterTests CollisionTests GameplayTests)
         add_executable(${suite} tests/${suite}.cpp)
         target_link_libraries(${suite} PRIVATE raster_core)
         if(MINGW AND RASTER_STATIC)

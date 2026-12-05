@@ -59,6 +59,46 @@ void segmentedRing(float radius, int segments, float coverage, const Color& colo
     }
 }
 
+// OVERMIND: a hierarchy of rotating blade ring, armoured hull, side pods and eye.
+void drawBossModel(const Enemy& e, const Color& color) {
+    const float hp = e.health / e.maxHealth;
+    const float rage = hp < 0.5f ? 2.2f : 1.0f;
+    gfx::radialGlow({0, 0}, 150.0f, color.withAlpha(0.18f));
+
+    glPushMatrix();  // blade ring
+    glRotatef(e.age * 22.0f * rage, 0.0f, 0.0f, 1.0f);
+    for (int i = 0; i < 8; ++i) {
+        glPushMatrix();
+        glRotatef(45.0f * static_cast<float>(i), 0.0f, 0.0f, 1.0f);
+        neonShape({{62, -9}, {92, 0}, {62, 9}, {70, 0}}, color, 0.35f);
+        glPopMatrix();
+    }
+    gfx::glowPolygon(gfx::regularPolygon({0, 0}, 66.0f, 24, 0.0f), color.withAlpha(0.5f), 1.0f);
+    glPopMatrix();
+
+    for (const float side : {-1.0f, 1.0f}) {  // mirrored weapon pods
+        glPushMatrix();
+        glScalef(side, 1.0f, 1.0f);
+        glTranslatef(58.0f, -6.0f + 4.0f * std::sin(e.age * 2.4f), 0.0f);
+        neonShape({{-10, 22}, {26, 14}, {32, -12}, {10, -34}, {-6, -16}}, color, 0.3f);
+        gfx::radialGlow({10, -30}, 12.0f, palette::kText.withAlpha(0.8f));
+        glPopMatrix();
+    }
+
+    neonShape(gfx::regularPolygon({0, 0}, 50.0f, 8, 22.5f), color, 0.35f);
+    glPushMatrix();
+    glRotatef(-e.age * 35.0f * rage, 0.0f, 0.0f, 1.0f);
+    neonShape(gfx::regularPolygon({0, 0}, 34.0f, 6, 0.0f), color, 0.4f);
+    glPopMatrix();
+
+    glPushMatrix();  // pulsing eye
+    const float pulse = 1.0f + 0.12f * std::sin(e.age * 5.0f * rage);
+    glScalef(pulse, pulse, 1.0f);
+    gfx::radialGlow({0, 0}, 30.0f, palette::kMissile.withAlpha(0.9f));
+    neonShape({{0, 15}, {7, 0}, {0, -15}, {-7, 0}}, palette::kText, 0.9f);
+    glPopMatrix();
+}
+
 }  // namespace
 
 void drawBackground(float time) {
@@ -338,7 +378,9 @@ void drawEnemy(const Enemy& e) {
             break;
         }
         case EnemyType::Boss:
-            neonShape(gfx::regularPolygon({0, 0}, e.radius, 10, e.age * 20.0f), color);
+            // Counter the heading so the boss stays upright, then build it up.
+            glRotatef(-e.heading, 0.0f, 0.0f, 1.0f);
+            drawBossModel(e, color);
             break;
     }
     glPopMatrix();

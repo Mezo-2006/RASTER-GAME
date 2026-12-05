@@ -20,7 +20,7 @@ constexpr float kPlayerMargin = 44.0f;
 constexpr float kPlayerMaxHealth = 100.0f;
 constexpr int kPlayerLives = 3;
 constexpr float kPlayerInvulnerableTime = 2.2f;
-constexpr float kFireCooldown = 0.18f;
+constexpr float kFireCooldown = 0.24f;
 constexpr float kBulletSpeed = 760.0f;
 constexpr float kBulletRadius = 4.0f;
 constexpr float kBulletDamage = 1.0f;
@@ -68,8 +68,8 @@ constexpr float kMissileMaxStep = 6.0f;  // collision sub-step length in world u
 // ---- Enemies ----------------------------------------------------------------
 constexpr float kEnemyBulletSpeed = 300.0f;
 constexpr float kEnemyBulletRadius = 6.0f;
-constexpr float kEnemyBulletPlayerDamage = 14.0f;
-constexpr float kEnemyBulletCoreDamage = 5.0f;
+constexpr float kEnemyBulletPlayerDamage = 12.0f;
+constexpr float kEnemyBulletCoreDamage = 4.0f;
 constexpr float kRamPlayerDamage = 24.0f;
 constexpr float kEntryDuration = 1.8f;
 
@@ -77,14 +77,15 @@ constexpr float kEntryDuration = 1.8f;
 constexpr int kRegularWaves = 5;
 constexpr bool kBossWaveEnabled = true;
 constexpr float kIntermissionTime = 3.2f;
+constexpr float kWaveHullRepair = 45.0f;  // hull restored after each cleared wave
 constexpr float kSpawnInterval = 0.12f;
 constexpr float kFormationTop = 610.0f;
 constexpr float kFormationSpacingX = 78.0f;
 constexpr float kFormationSpacingY = 56.0f;
 
 // ---- Boss -------------------------------------------------------------------
-constexpr float kBossHealth = 130.0f;
-constexpr float kBossY = 555.0f;
+constexpr float kBossHealth = 150.0f;
+constexpr float kBossY = 505.0f;
 
 // ---- Scoring ----------------------------------------------------------------
 constexpr int kWaveBonusPerWave = 500;

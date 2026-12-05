@@ -17,17 +17,22 @@ namespace raster {
 namespace gfx {
 
 namespace {
-float g_pixelScale = 1.0f;  // renderer-private cache of the current viewport scale
-bool g_additive = false;
+// The little state the renderer remembers (function-local, not a mutable global).
+struct RenderState {
+    float pixelScale = 1.0f;  // window pixels per world unit
+    bool additive = false;
+};
+RenderState& renderState() {
+    static RenderState state;
+    return state;
+}
 
 void vertex(const Vec2& v) { glVertex2f(v.x, v.y); }
 }  // namespace
 
-void applyProjection(const Viewport& vp, int windowWidth, int windowHeight) {
-    (void)windowWidth;
-    (void)windowHeight;
+void applyProjection(const Viewport& vp) {
     glViewport(vp.x, vp.y, vp.width, vp.height);
-    g_pixelScale = static_cast<float>(vp.width) / config::kWorldWidth;
+    renderState().pixelScale = static_cast<float>(vp.width) / config::kWorldWidth;
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -36,7 +41,7 @@ void applyProjection(const Viewport& vp, int windowWidth, int windowHeight) {
     glLoadIdentity();
 }
 
-float pixelScale() { return g_pixelScale; }
+float pixelScale() { return renderState().pixelScale; }
 
 void beginFrame(const Color& c) {
     // Clear the whole window black first (letterbox bars), then the arena only.
@@ -64,12 +69,12 @@ void beginFrame(const Color& c) {
 void setColor(const Color& c) { glColor4f(c.r, c.g, c.b, c.a); }
 
 void setAdditive(bool additive) {
-    g_additive = additive;
+    renderState().additive = additive;
     glBlendFunc(GL_SRC_ALPHA, additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
 }
 
-void lineWidth(float w) { glLineWidth(std::max(1.0f, w * g_pixelScale)); }
-void pointSize(float s) { glPointSize(std::max(1.0f, s * g_pixelScale)); }
+void lineWidth(float w) { glLineWidth(std::max(1.0f, w * renderState().pixelScale)); }
+void pointSize(float s) { glPointSize(std::max(1.0f, s * renderState().pixelScale)); }
 
 void line(const Vec2& a, const Vec2& b, const Color& color, float width) {
     lineWidth(width);
@@ -81,7 +86,7 @@ void line(const Vec2& a, const Vec2& b, const Color& color, float width) {
 }
 
 void glowLine(const Vec2& a, const Vec2& b, const Color& color, float width) {
-    const bool previous = g_additive;
+    const bool previous = renderState().additive;
     setAdditive(true);
     line(a, b, color.withAlpha(color.a * 0.12f), width * 5.0f);
     line(a, b, color.withAlpha(color.a * 0.30f), width * 2.4f);
@@ -137,7 +142,7 @@ void strokePolygon(const std::vector<Vec2>& vertices, const Color& color, float 
 }
 
 void glowPolygon(const std::vector<Vec2>& vertices, const Color& color, float width) {
-    const bool previous = g_additive;
+    const bool previous = renderState().additive;
     setAdditive(true);
     strokePolygon(vertices, color.withAlpha(color.a * 0.10f), width * 5.5f);
     strokePolygon(vertices, color.withAlpha(color.a * 0.25f), width * 2.6f);
@@ -156,7 +161,7 @@ std::vector<Vec2> regularPolygon(const Vec2& center, float radius, int sides, fl
 }
 
 void radialGlow(const Vec2& center, float radius, const Color& color) {
-    const bool previous = g_additive;
+    const bool previous = renderState().additive;
     setAdditive(true);
     glBegin(GL_TRIANGLE_FAN);
     setColor(color);
@@ -187,7 +192,7 @@ void points(const std::vector<Vec2>& pts, const Color& color, float size) {
 }
 
 void glowPoints(const std::vector<Point>& pts, const Color& color, float coreSize) {
-    const bool previous = g_additive;
+    const bool previous = renderState().additive;
     setAdditive(true);
     points(pts, color.withAlpha(color.a * 0.05f), coreSize * 5.0f);
     points(pts, color.withAlpha(color.a * 0.18f), coreSize * 2.4f);
@@ -258,7 +263,7 @@ void text(float x, float y, float height, const std::string& value, const Color&
 
 void glowText(float x, float y, float height, const std::string& value, const Color& color,
               Align align, float weight) {
-    const bool previous = g_additive;
+    const bool previous = renderState().additive;
     setAdditive(true);
     text(x, y, height, value, color.withAlpha(color.a * 0.10f), align, weight * 4.0f);
     text(x, y, height, value, color.withAlpha(color.a * 0.22f), align, weight * 2.2f);

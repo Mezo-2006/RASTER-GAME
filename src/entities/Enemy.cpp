@@ -9,10 +9,10 @@ namespace raster {
 
 const EnemyStats& statsFor(EnemyType type) {
     //                                health              radius dive  coreDmg score
-    static const EnemyStats scout   = {1.0f,               15.0f, 330.0f, 6.0f,  100};
-    static const EnemyStats striker = {2.0f,               19.0f, 200.0f, 8.0f,  150};
-    static const EnemyStats tank    = {7.0f,               26.0f,  38.0f, 25.0f, 300};
-    static const EnemyStats diver   = {2.0f,               17.0f, 250.0f, 12.0f, 200};
+    static const EnemyStats scout   = {1.0f,               15.0f, 330.0f, 5.0f,  100};
+    static const EnemyStats striker = {3.0f,               19.0f, 200.0f, 6.0f,  150};
+    static const EnemyStats tank    = {10.0f,              26.0f,  36.0f, 18.0f, 300};
+    static const EnemyStats diver   = {2.0f,               17.0f, 240.0f, 8.0f,  200};
     static const EnemyStats boss    = {config::kBossHealth, 74.0f, 0.0f,  0.0f,  5000};
 
     switch (type) {
@@ -37,12 +37,11 @@ const char* enemyName(EnemyType type) {
 }
 
 bool Enemy::applyDamage(float amount) {
-    if (!alive) return false;  // already destroyed: never score twice
+    if (!alive || health <= 0.0f) return false;  // already destroyed: never score twice
     health -= amount;
     hitFlash = 1.0f;
     if (health > 0.0f) return false;
     health = 0.0f;
-    alive = false;
     return true;
 }
 

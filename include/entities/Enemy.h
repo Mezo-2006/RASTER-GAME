@@ -50,7 +50,8 @@ struct Enemy {
     float heading = -90.0f;        // facing direction in degrees
     bool alive = true;
 
-    // Applies damage; returns true when this call destroyed the enemy.
+    // Applies damage; returns true when this call took the last health point.
+    // The World then destroys the enemy (effects, score, removal).
     bool applyDamage(float amount);
 };
 

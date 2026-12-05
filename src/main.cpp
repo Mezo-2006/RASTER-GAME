@@ -10,9 +10,12 @@
 #endif
 
 #include <algorithm>
+#include <fstream>
+#include <memory>
 #include <string>
 
 #include "core/Config.h"
+#include "core/DemoTour.h"
 #include "core/Game.h"
 #include "graphics/Renderer.h"
 #include "math/Viewport.h"
@@ -29,8 +32,20 @@ struct App {
     int windowHeight = config::kWindowHeight;
     int lastTicks = 0;
     double nextFrame = 0.0;  // ideal time of the next tick, in milliseconds
-    std::string screenshotPath;  // --screenshot <file.bmp>: save one frame and exit
-    int frames = 0;
+    bool windowClosed = false;  // set by the close button
+    int screenshotCount = 0;
+    bool screenshotRequested = false;
+
+    // Scripted screenshot tour (--tour <folder>).
+    std::unique_ptr<DemoTour> tour;
+    std::string tourFolder;
+    std::string pendingShot;
+
+    // Frame-rate measurement (--fps-log <file>), written when the game closes.
+    std::string fpsLogPath;
+    long framesDrawn = 0;
+    int firstFrameTicks = 0;
+    int lastFrameTicks = 0;
 };
 
 App& app() {
@@ -45,53 +60,92 @@ bool toWorld(int x, int y, Vec2& world) {
 }
 
 void reshape(int width, int height) {
-    app().windowWidth = width;
+    app().windowWidth = std::max(width, 1);
     app().windowHeight = std::max(height, 1);
     app().viewport = computeViewport(width, height, config::kWorldWidth, config::kWorldHeight);
-    gfx::applyProjection(app().viewport, width, height);
+    gfx::applyProjection(app().viewport);
 }
 
 void display() {
-    ui::render(app().game);
-    if (!app().screenshotPath.empty() && ++app().frames == 150) {
-        gfx::saveScreenshot(app().screenshotPath, app().windowWidth, app().windowHeight);
-        glutLeaveMainLoop();
+    App& a = app();
+    ui::render(a.game);
+    a.lastFrameTicks = glutGet(GLUT_ELAPSED_TIME);
+    if (a.framesDrawn++ == 0) a.firstFrameTicks = a.lastFrameTicks;
+    // Read the back buffer before swapping.
+    if (!a.pendingShot.empty()) {
+        gfx::saveScreenshot(a.tourFolder + "/" + a.pendingShot + ".bmp", a.windowWidth, a.windowHeight);
+        a.pendingShot.clear();
+    }
+    if (a.screenshotRequested) {
+        a.screenshotRequested = false;
+        gfx::saveScreenshot("screenshot_" + std::to_string(++a.screenshotCount) + ".bmp",
+                            a.windowWidth, a.windowHeight);
     }
     glutSwapBuffers();  // double buffering
 }
 
 // Timer-driven loop (no busy waiting). Delta time keeps speeds frame independent.
 void tick(int) {
+    App& a = app();
+    // After the close button there is no window: stop scheduling GLUT calls.
+    if (a.windowClosed) return;
     const int now = glutGet(GLUT_ELAPSED_TIME);
-    float dt = static_cast<float>(now - app().lastTicks) / 1000.0f;
-    app().lastTicks = now;
-    dt = std::min(dt, config::kMaxDeltaTime);  // no huge jumps after a stall
+    float dt = static_cast<float>(now - a.lastTicks) / 1000.0f;
+    a.lastTicks = now;
+    dt = std::min(dt, config::kMaxDeltaTime);  // no huge jumps after a stall or pause
 
-    app().game.update(dt);
-    if (app().game.quitRequested()) {
+    if (a.tour) {  // fixed time step; several simulated frames per drawn frame
+        std::string shot;
+        for (int i = 0; i < 8 && shot.empty() && !a.tour->finished(); ++i) {
+            shot = a.tour->advance(a.game);
+            a.game.update(config::kTargetFrameMs / 1000.0f);
+        }
+        a.pendingShot = shot;
+        if (a.tour->finished() && shot.empty()) {
+            glutLeaveMainLoop();
+            return;
+        }
+        glutPostRedisplay();
+        glutTimerFunc(10, tick, 0);
+        return;
+    }
+
+    a.game.update(dt);
+    if (a.game.quitRequested()) {
         glutLeaveMainLoop();
         return;
     }
     glutPostRedisplay();
 
     // Schedule against an ideal timeline so rounding does not lower the frame rate.
-    app().nextFrame += config::kTargetFrameMs;
-    if (app().nextFrame < now) app().nextFrame = now;
-    glutTimerFunc(static_cast<unsigned int>(std::max(0.0, app().nextFrame - now)), tick, 0);
+    a.nextFrame += config::kTargetFrameMs;
+    if (a.nextFrame < now) a.nextFrame = now;
+    glutTimerFunc(static_cast<unsigned int>(std::max(0.0, a.nextFrame - now)), tick, 0);
 }
 
-void keyboard(unsigned char key, int, int) { app().game.keyDown(key); }
-void keyboardUp(unsigned char key, int, int) { app().game.keyUp(key); }
+// ---- Input (ignored while the scripted tour is running) ---------------------
+
+void keyboard(unsigned char key, int, int) {
+    if (!app().tour) app().game.keyDown(key);
+}
+void keyboardUp(unsigned char key, int, int) {
+    if (!app().tour) app().game.keyUp(key);
+}
 
 void specialInput(int key, bool down) {
-    if (key == GLUT_KEY_LEFT) app().game.arrowKey(true, down);
-    if (key == GLUT_KEY_RIGHT) app().game.arrowKey(false, down);
     if (key == GLUT_KEY_F11 && down) glutFullScreenToggle();
+    if (key == GLUT_KEY_F12 && down) app().screenshotRequested = true;
+    if (app().tour) return;
+    if (key == GLUT_KEY_LEFT) app().game.arrow(ArrowKey::Left, down);
+    if (key == GLUT_KEY_RIGHT) app().game.arrow(ArrowKey::Right, down);
+    if (key == GLUT_KEY_UP) app().game.arrow(ArrowKey::Up, down);
+    if (key == GLUT_KEY_DOWN) app().game.arrow(ArrowKey::Down, down);
 }
 void special(int key, int, int) { specialInput(key, true); }
 void specialUp(int key, int, int) { specialInput(key, false); }
 
 void mouse(int button, int state, int x, int y) {
+    if (app().tour) return;
     if (button != GLUT_LEFT_BUTTON && button != GLUT_RIGHT_BUTTON) return;
     const MouseButton which = button == GLUT_LEFT_BUTTON ? MouseButton::Left : MouseButton::Right;
     Vec2 world;
@@ -104,10 +158,17 @@ void mouse(int button, int state, int x, int y) {
 }
 
 void motion(int x, int y) {
+    if (app().tour) return;
     Vec2 world;
     toWorld(x, y, world);
     app().game.mouseMove(world);
 }
+
+void windowStatus(int status) {
+    if (!app().tour && status == GLUT_HIDDEN) app().game.pauseIfRunning();
+}
+
+void closed() { app().windowClosed = true; }
 
 }  // namespace
 
@@ -117,7 +178,13 @@ int main(int argc, char** argv) {
     timeBeginPeriod(1);    // 1 ms timer resolution for a steady 60 FPS
 #endif
     glutInit(&argc, argv);
-    if (argc > 2 && std::string(argv[1]) == "--screenshot") app().screenshotPath = argv[2];
+    if (argc > 2 && std::string(argv[1]) == "--tour") {
+        app().tour = std::make_unique<DemoTour>();
+        app().tourFolder = argv[2];
+    } else if (argc > 2 && std::string(argv[1]) == "--fps-log") {
+        app().fpsLogPath = argv[2];
+    }
+
     // The default FreeGLUT context is a compatibility context, which provides
     // glBegin/glEnd and the matrix stack required by the coursework.
     glutSetOption(GLUT_MULTISAMPLE, 8);
@@ -129,6 +196,7 @@ int main(int argc, char** argv) {
         std::max(0, (glutGet(GLUT_SCREEN_HEIGHT) - config::kWindowHeight) / 2));
     glutCreateWindow("RASTER: Draw to Survive");
     glutSetOption(GLUT_ACTION_ON_WINDOW_CLOSE, GLUT_ACTION_GLUTMAINLOOP_RETURNS);
+    glutSetCursor(GLUT_CURSOR_CROSSHAIR);
 
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
@@ -139,12 +207,21 @@ int main(int argc, char** argv) {
     glutMouseFunc(mouse);
     glutMotionFunc(motion);
     glutPassiveMotionFunc(motion);
+    glutWindowStatusFunc(windowStatus);
+    glutCloseFunc(closed);
     glutIgnoreKeyRepeat(1);
 
     app().lastTicks = glutGet(GLUT_ELAPSED_TIME);
     app().nextFrame = app().lastTicks;
     glutTimerFunc(0, tick, 0);
     glutMainLoop();
+
+    const App& a = app();
+    if (!a.fpsLogPath.empty() && a.lastFrameTicks > a.firstFrameTicks) {
+        const double seconds = (a.lastFrameTicks - a.firstFrameTicks) / 1000.0;
+        std::ofstream(a.fpsLogPath) << "frames=" << a.framesDrawn << " seconds=" << seconds
+                                    << " fps=" << (a.framesDrawn - 1) / seconds << std::endl;
+    }
 
 #ifdef _WIN32
     timeEndPeriod(1);

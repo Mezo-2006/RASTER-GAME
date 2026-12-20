@@ -261,6 +261,7 @@ void drawHowToPlay(const Game& game) {
         const float y = 282.0f - static_cast<float>(i) * 50.0f;
         Enemy e = makeEnemy(0, types[i], {700.0f, y}, static_cast<float>(i));
         e.age = t;
+        e.radius = std::fmin(e.radius, 17.0f);  // the rows are 50 units apart
         scene::drawEnemy(e);
         gfx::text(750.0f, y + 3.0f, 11.0f, enemyName(types[i]), palette::kText);
         gfx::text(750.0f, y - 15.0f, 9.5f, notes[i], palette::kTextDim);

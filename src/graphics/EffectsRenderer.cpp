@@ -291,7 +291,7 @@ void drawDrumstick(const Pickup& p) {
     for (int i = 0; i < 16; ++i) {
         const float t = 6.2831853f * static_cast<float>(i) / 16.0f;
         const float x = -4.0f + 10.0f * std::cos(t) * (1.0f + 0.12f * std::cos(t));
-        shape.push_back({x, 8.0f * std::sin(t)});
+        shape.push_back({x, 8.5f * std::sin(t) * (1.0f - 0.38f * std::cos(t))});
     }
     gfx::fillPolygon(shape, meat.withAlpha(0.7f));
     gfx::glowPolygon(shape, meat, 1.6f);

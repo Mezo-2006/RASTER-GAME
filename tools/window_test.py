@@ -31,6 +31,8 @@ def resize(w, h):
 
 resize(900, 900)                 # tall window -> bars above and below
 click(640, 326)                  # START GAME
+time.sleep(0.5)
+click(214, 396)                  # CAMPAIGN
 time.sleep(3.0)
 shot()                           # screenshot_1
 key(ord('2'))

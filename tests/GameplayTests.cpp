@@ -778,6 +778,10 @@ TEST_CASE(game_modes) {
     hard.reset(GameMode::Hardcore);
     CHECK(hard.player.lives == 1);
     CHECK(hard.coinsToDrop() == 2 * config::kWaveCoins);
+    Game g;
+    g.activate(ui::ButtonAction::Start);
+    g.keyDown('4');
+    CHECK(g.state() == GameState::Playing && g.mode() == GameMode::Hardcore);
 }
 
 TEST_CASE(sounds_are_queued_and_bounded) {

@@ -363,7 +363,7 @@ void drawResult(const Game& game) {
     const float cx = kCentre;
     const bool win = board.banked() >= board.startCoins();
     const Color accent = win ? palette::kCore : palette::kEnemy;
-    gfx::fillRect(kCentre - 220.0f, 270.0f, 440.0f, 190.0f, palette::kBackground.withAlpha(0.75f * k));
+    gfx::fillRect(kCentre - 220.0f, 270.0f, 440.0f, 190.0f, palette::kBackground.withAlpha(0.95f * k));
     gfx::panel(cx - 210.0f, 280.0f, 420.0f, 170.0f, accent, k);
     gfx::glowText(cx, 392.0f, 36.0f, "+" + std::to_string(board.banked()) + " COINS",
                   accent.withAlpha(k), gfx::Align::Center, 3.2f);
@@ -484,7 +484,6 @@ void drawCoinDrop(const Game& game) {
     for (int i = 0; i < 4; ++i) {
         fitText(44.0f, 342.0f - 28.0f * static_cast<float>(i), 11.0f, 252.0f, tips[i], tipColors[i]);
     }
-    fitText(44.0f, 226.0f, 10.0f, 252.0f, "RED GATES: -N, HALF", palette::kEnemy);
 
     // ---- right panel
     gfx::panel(964.0f, 200.0f, 292.0f, 440.0f, palette::kCore);
@@ -633,7 +632,7 @@ void drawOffer(const Game& game, int index, const Rect& r) {
                 const float k = static_cast<float>(i);
                 const float life = std::fmod(t * 0.7f + k * 0.37f, 1.0f);
                 const float sx = r.x + 16.0f + std::fmod(k * 61.0f + 17.0f, r.w - 32.0f);
-                const float sy = r.y + 78.0f + std::fmod(k * 83.0f + 11.0f, r.h - 130.0f);
+                const float sy = r.y + 206.0f + std::fmod(k * 83.0f + 11.0f, 80.0f);
                 const float a = std::sin(life * 3.1416f);
                 const float s = 3.0f + 4.0f * a;
                 gfx::setAdditive(true);

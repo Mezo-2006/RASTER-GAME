@@ -301,6 +301,10 @@ void Game::keyDown(unsigned char key) {
         openShop(world_.waves.spec().boss);
         return;
     }
+    if (state_ == GameState::ModeSelect && k >= '1' && k <= '4') {
+        activate(ui::buttonsFor(state_)[static_cast<size_t>(k - '1')].action);
+        return;
+    }
     if (state_ == GameState::Shop) {
         if (k >= '1' && k <= '4') buy(k - '1');
         if (k == 'e') activate(ui::ButtonAction::Reroll);

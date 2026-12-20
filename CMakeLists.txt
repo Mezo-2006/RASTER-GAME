@@ -32,6 +32,8 @@ add_library(raster_core STATIC
     src/systems/CombatSystem.cpp
     src/systems/BossController.cpp
     src/systems/WaveManager.cpp
+    src/systems/Upgrades.cpp
+    src/systems/CoinBoard.cpp
     src/ui/MenuLayout.cpp
     src/core/World.cpp
     src/core/Game.cpp
@@ -55,6 +57,8 @@ add_executable(RASTER
     src/graphics/XRayOverlay.cpp
     src/ui/Hud.cpp
     src/ui/Screens.cpp
+    src/ui/BonusScreens.cpp
+    src/audio/Audio.cpp
     src/ui/UIManager.cpp
 )
 target_link_libraries(RASTER PRIVATE raster_core)
@@ -73,6 +77,8 @@ target_link_libraries(RASTER PRIVATE OpenGL::GL)
 
 if(WIN32)
     target_link_libraries(RASTER PRIVATE winmm gdi32)
+    enable_language(RC)
+    target_sources(RASTER PRIVATE resources/raster.rc)  # application icon
     set_target_properties(RASTER PROPERTIES WIN32_EXECUTABLE ON)  # no console window
     if(MSVC)
         target_link_options(RASTER PRIVATE /ENTRY:mainCRTStartup)

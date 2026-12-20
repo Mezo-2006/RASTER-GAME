@@ -1,5 +1,6 @@
 // Hud.cpp - the in-game heads-up display.
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -44,14 +45,17 @@ void weaponCards(const Game& game) {
     const World& w = game.world();
     const char* names[3] = {"LASER", "SHIELD", "CURVE"};
     const char* algorithms[3] = {"BRESENHAM", "MIDPOINT", "BEZIER"};
-    const char* costs[3] = {"20 EN", "25-45 EN", "35 EN"};
+    auto price = [&w](float base) { return std::to_string(static_cast<int>(w.energyCost(base))); };
+    const std::string costs[3] = {price(config::kLaserCost) + " EN",
+                                  price(config::kShieldMinCost) + "-" + price(config::kShieldMaxCost) + " EN",
+                                  price(config::kMissileCost) + " EN"};
     const Color colors[3] = {palette::kLaser, palette::kShield, palette::kMissile};
 
     for (int i = 0; i < 3; ++i) {
         const WeaponType type = static_cast<WeaponType>(i);
         const Rect r = weaponCard(i);
         const bool selected = game.tool().weapon == type;
-        const bool affordable = w.energy.canAfford(costOf(type));
+        const bool affordable = w.energy.canAfford(w.energyCost(costOf(type)));
         const Color accent = affordable ? colors[i] : palette::kTextDim;
         const float lift = selected ? 6.0f : 0.0f;
 
@@ -69,7 +73,7 @@ void weaponCards(const Game& game) {
         gfx::text(r.x + 10.0f, r.y + lift + 14.0f, 9.0f, costs[i],
                   affordable ? palette::kText : palette::kEnemy);
         // Charge bar towards the cost of this weapon.
-        gfx::fillRect(r.x, r.y + lift, r.w * clampf(w.energy.value() / costOf(type), 0.0f, 1.0f),
+        gfx::fillRect(r.x, r.y + lift, r.w * clampf(w.energy.value() / w.energyCost(costOf(type)), 0.0f, 1.0f),
                       3.0f, accent.withAlpha(0.9f));
     }
 }
@@ -79,7 +83,7 @@ void statusPanel(const Game& game) {
     gfx::panel(16.0f, 16.0f, 340.0f, 92.0f, palette::kLaser);
 
     gfx::text(28.0f, 88.0f, 10.0f, "LIVES", palette::kTextDim);
-    for (int i = 0; i < config::kPlayerLives; ++i) {
+    for (int i = 0; i < std::max(w.player.lives, w.waves.mode() == GameMode::Hardcore ? 1 : config::kPlayerLives); ++i) {
         if (i < w.player.lives) {
             scene::drawShipIcon(108.0f + static_cast<float>(i) * 30.0f, 93.0f, 0.65f);
         } else {
@@ -87,17 +91,17 @@ void statusPanel(const Game& game) {
         }
     }
 
-    const Color hull = w.player.health > 35.0f ? palette::kCore : palette::kEnemy;
+    const Color hull = w.player.health > 0.35f * w.player.maxHealth ? palette::kCore : palette::kEnemy;
     gfx::text(28.0f, 62.0f, 10.0f, "HULL", palette::kTextDim);
-    gfx::bar(108.0f, 61.0f, 196.0f, 11.0f, w.player.health / config::kPlayerMaxHealth, hull);
+    gfx::bar(108.0f, 61.0f, 196.0f, 11.0f, w.player.health / w.player.maxHealth, hull);
     gfx::text(344.0f, 62.0f, 10.0f, number(w.player.health), palette::kText, gfx::Align::Right);
 
-    const float cost = costOf(game.tool().weapon);
+    const float cost = w.energyCost(costOf(game.tool().weapon));
     const bool affordable = w.energy.canAfford(cost);
     const Color energy = affordable ? palette::kShield : palette::kEnemy;
     gfx::text(28.0f, 34.0f, 10.0f, "ENERGY", palette::kTextDim);
     gfx::bar(108.0f, 33.0f, 196.0f, 11.0f, w.energy.fraction(), energy);
-    const float notch = 108.0f + 196.0f * cost / config::kMaxEnergy;  // cost marker
+    const float notch = 108.0f + 196.0f * cost / w.energy.maximum();  // cost marker
     gfx::line({notch, 28.0f}, {notch, 49.0f}, palette::kText, 1.5f);
     gfx::text(344.0f, 34.0f, 10.0f, number(std::floor(w.energy.value())), palette::kText,
               gfx::Align::Right);
@@ -113,10 +117,16 @@ void topBar(const Game& game) {
     gfx::text(266.0f, kTop - 57.0f, 12.0f, std::to_string(w.score.highScore()), palette::kTextDim,
               gfx::Align::Right);
 
+    gfx::panel(290.0f, kTop - 58.0f, 150.0f, 44.0f, palette::kStriker);
+    gfx::text(302.0f, kTop - 34.0f, 9.0f, "COINS", palette::kTextDim);
+    gfx::glowText(428.0f, kTop - 49.0f, 15.0f, std::to_string(w.waveCoins), palette::kStriker,
+                  gfx::Align::Right);
+
+    const int total = WaveManager::waveCount(w.waves.mode());
     gfx::panel(490.0f, kTop - 58.0f, 300.0f, 44.0f, palette::kShield);
     gfx::glowText(640.0f, kTop - 33.0f, 13.0f,
-                  "WAVE " + std::to_string(w.waves.wave()) + " / " +
-                      std::to_string(WaveManager::totalWaves()),
+                  std::string(modeName(w.waves.mode())) + "   WAVE " + std::to_string(w.waves.wave()) +
+                      (total > 0 ? " / " + std::to_string(total) : ""),
                   palette::kText, gfx::Align::Center);
     gfx::text(640.0f, kTop - 51.0f, 9.0f,
               "HOSTILES REMAINING  " + std::to_string(w.remainingEnemies()), palette::kEnemy,
@@ -136,6 +146,15 @@ void topBar(const Game& game) {
         gfx::fillRect(28.0f, kTop - 99.0f, 150.0f * w.score.comboTimeFraction(), 3.0f,
                       palette::kMissile);
     }
+
+    float y = kTop - 84.0f;  // timed effects below the core panel
+    auto timer = [&y](const char* label, float fraction, const Color& color) {
+        gfx::text(1132.0f, y, 9.0f, label, color, gfx::Align::Right);
+        gfx::bar(1142.0f, y, 110.0f, 8.0f, fraction, color);
+        y -= 17.0f;
+    };
+    if (w.overdrive > 0.0f) timer("OVERDRIVE", w.overdrive / config::kOverdriveTime, palette::kMissile);
+    if (w.upgrades.has(UpgradeId::BulletTime)) timer("BULLET TIME", game.focus(), palette::kShield);
 
     for (const Enemy& e : w.enemies) {  // boss health bar
         if (e.type != EnemyType::Boss || !e.alive) continue;
@@ -167,7 +186,7 @@ void drawHud(const Game& game) {
     gfx::text(1262.0f, 118.0f, 9.0f, std::string(hint) + "   |   RMB CANCEL", palette::kTextDim,
               gfx::Align::Right);
     gfx::text(18.0f, 118.0f, 9.0f,
-              game.xray() ? "X : X-RAY ON    P : PAUSE" : "X : X-RAY    P : PAUSE",
+              game.xray() ? "X : X-RAY ON    P : PAUSE    M : SOUND" : "X : X-RAY    P : PAUSE    M : SOUND",
               game.xray() ? palette::kCore : palette::kTextDim);
 }
 

@@ -87,6 +87,15 @@ constexpr float kFormationSpacingY = 56.0f;
 constexpr float kBossHealth = 150.0f;
 constexpr float kBossY = 505.0f;
 
+// ---- Coins and pickups ---------------------------------------------------------
+constexpr int kWaveCoins = 8;           // granted on top of the coins from kills
+constexpr int kBossRushCoins = 120;     // starting money of Boss Rush
+constexpr int kDrumstickChance = 35;    // percent per enemy
+constexpr int kGiftChance = 10;         // percent per enemy; tanks x3
+constexpr float kPickupReach = 42.0f;
+constexpr float kOverdriveTime = 7.0f;  // double fire rate
+constexpr float kFocusTime = 3.0f;      // longest Bullet Time slow-down
+
 // ---- Scoring ----------------------------------------------------------------
 constexpr int kWaveBonusPerWave = 500;
 constexpr int kCoreBonusPerPoint = 20;

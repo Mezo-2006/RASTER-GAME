@@ -29,6 +29,7 @@ void drawArena(const Game& game, bool live) {
     effects::drawShields(w);
     effects::drawBossTelegraph(w);
     for (const Enemy& e : w.enemies) scene::drawEnemy(e);
+    effects::drawPickups(w);
     effects::drawProjectiles(w);
     effects::drawMissiles(w);
     scene::drawPlayer(w.player);
@@ -55,6 +56,9 @@ void render(const Game& game) {
     switch (state) {
         case GameState::MainMenu: drawMainMenu(game); break;
         case GameState::HowToPlay: drawHowToPlay(game); break;
+        case GameState::ModeSelect: drawModeSelect(game); break;
+        case GameState::CoinDrop: drawCoinDrop(game); break;
+        case GameState::Shop: drawShop(game); break;
         case GameState::Playing:
         case GameState::WaveComplete:
             drawArena(game, true);

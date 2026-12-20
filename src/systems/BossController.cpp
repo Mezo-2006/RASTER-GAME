@@ -69,6 +69,7 @@ void update(World& world, float dt) {
             case 2: coreBarrage(world, muzzle); break;
             default: summonDivers(world, e.position, reinforcements); break;
         }
+        world.sounds.push(Sound::EnemyShoot);
         ++world.bossBrain.pattern;
         world.bossBrain.attackTimer = enraged ? 2.2f : 3.1f;
     }

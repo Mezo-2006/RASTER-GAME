@@ -8,14 +8,17 @@
 #include <string>
 #include <vector>
 
+#include "audio/SoundEvents.h"
 #include "entities/Enemy.h"
 #include "entities/EnergyCore.h"
+#include "entities/Pickup.h"
 #include "entities/Player.h"
 #include "entities/Projectile.h"
 #include "graphics/ParticleSystem.h"
 #include "math/Color.h"
 #include "systems/EnergySystem.h"
 #include "systems/ScoreSystem.h"
+#include "systems/Upgrades.h"
 #include "systems/WaveManager.h"
 #include "weapons/BezierMissile.h"
 #include "weapons/Laser.h"
@@ -52,7 +55,8 @@ class World {
 public:
     World();
 
-    void reset();  // new run (keeps the session high score)
+    // New run (keeps the session high score).
+    void reset(GameMode mode = GameMode::Campaign);
     void startWave(int wave);
     void update(float dt, const PlayerIntent& intent);
 
@@ -60,6 +64,14 @@ public:
     ActionResult fireLaser(const Vec2& from, const Vec2& to);
     ActionResult raiseShield(const Vec2& center, float dragDistance);
     ActionResult launchMissile(const std::array<Vec2, 4>& control);
+
+    // ---- Coins and upgrades --------------------------------------------------
+    void applyUpgrade(UpgradeId id);
+    void collect(const Pickup& pickup);
+    int coinsToDrop() const;             // coins of this wave, with all bonuses
+    float energyCost(float base) const;  // weapon price after discounts
+    float missileBlastRadius() const;
+    float missileDamage(bool direct) const;
 
     // ---- Events shared with the combat and boss systems ---------------------
     void damageEnemy(Enemy& enemy, float amount);
@@ -81,12 +93,19 @@ public:
     std::vector<Laser> lasers;
     std::vector<Shield> shields;
     std::vector<BezierMissile> missiles;
+    std::vector<Pickup> pickups;
     ParticleSystem particles;
+    SoundQueue sounds;
     EnergySystem energy;
     ScoreSystem score;
     WaveManager waves;
     BossBrain bossBrain;
     RunStats stats;
+    Upgrades upgrades;
+    int bank = 0;            // coins to spend in the shop
+    int waveCoins = 0;       // coins earned in this wave
+    float overdrive = 0.0f;  // seconds of double fire rate left
+    bool phoenixUsed = false;
     std::mt19937 rng{90210};
 
     float time = 0.0f;
@@ -105,6 +124,9 @@ public:
 private:
     void updateShooting(float dt, const PlayerIntent& intent);
     void updateEnemies(float dt);
+    void updatePickups(float dt);
+    void dropLoot(const Enemy& enemy);
+    void castBeam(const Vec2& from, const Vec2& to);
     void removeDead();
     bool coreDestructionShown_ = false;
 };

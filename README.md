@@ -3,7 +3,7 @@
 **Your drawings are your weapons.**
 
 A neon arcade survival game for Computer Graphics coursework (Option 7, Space
-Invaders / Galaga remake). Defend the energy core against six waves of aliens
+Invaders / Galaga remake). Defend the energy core against waves of space chickens
 with weapons that you draw with the mouse. Each weapon is a graphics algorithm
 written by hand in C++.
 
@@ -16,7 +16,18 @@ written by hand in C++.
 C++17, OpenGL compatibility pipeline, FreeGLUT, CMake. No engine, no external
 assets: everything on screen is built from OpenGL primitives.
 
+## Features
+
+- **Four modes:** Campaign (6 waves), Endless, Boss Rush, Hardcore.
+- **Drops:** chickens drop drumsticks (coins) and gifts (hull, energy, overdrive, core, coins).
+- **Coin drop:** after each wave, pour your coins through sliding gates. `x2`, `x3` and
+  `+N` gates add coins, `HALF` and `-N` gates take them, and the bins at the bottom multiply the rest.
+- **Armory:** spend the result on 22 upgrades, from common to legendary.
+- **Sound:** every effect and all music is synthesised in C++ (`src/audio/Audio.cpp`).
+
 ## Play
+
+For a desktop icon, run `tools\create_shortcut.ps1` once (it needs `release\RASTER.exe`).
 
 Run `release\RASTER.exe`. It is statically linked and needs only DLLs that are
 part of Windows.
@@ -27,7 +38,7 @@ part of Windows.
 
 `A`/`D` or arrows move, `Space` fires, mouse aims and draws, right click cancels,
 `P` pause, `R` restart, `X` Algorithm X-Ray, `ESC` menu (exit from the menu),
-`F11` fullscreen, `F12` save a screenshot. Details: [docs/CONTROLS.md](docs/CONTROLS.md).
+`M` sound on/off, `F11` fullscreen, `F12` save a screenshot. Details: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Build on Windows (MSYS2 UCRT64)
 
@@ -83,7 +94,6 @@ else to install.
 
 - Not yet tested on a clean Windows machine (see docs/TESTING.md), so do not
   mark the build "release-ready" until someone has done that.
-- No sound.
 - High score is kept for the current session only.
 - If the window loses focus while a movement key is held, the ship may keep
   moving until that key is pressed again.

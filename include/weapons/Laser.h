@@ -14,6 +14,7 @@ struct Laser {
     Point start;
     Point end;
     std::vector<Point> pixels;
+    float halfWidth = config::kLaserHalfWidth;
     float age = 0.0f;
 
     bool finished() const { return age >= config::kLaserDuration; }

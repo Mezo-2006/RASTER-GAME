@@ -19,7 +19,14 @@ bool blockedByShield(World& world, Projectile& shot) {
         if (shield.expired()) continue;
         if (!shield.blocks(shot.previousPosition, shot.position, shot.radius)) continue;
         shield.absorb(1);
-        shot.alive = false;
+        if (world.upgrades.has(UpgradeId::MirrorShield)) {  // turn it into a player bullet
+            shot.fromPlayer = true;
+            shot.velocity = shot.velocity * -1.6f;
+            shot.damage = 2.0f;
+        } else {
+            shot.alive = false;
+        }
+        world.sounds.push(Sound::ShieldHit);
         ++world.stats.projectilesBlocked;
         world.particles.burst(shot.position, palette::kShield, 14, 190.0f, 0.4f);
         world.particles.shockwave(shot.position, palette::kShield, 22.0f, 0.25f);
@@ -35,7 +42,14 @@ void playerShot(World& world, Projectile& shot) {
                                              e.previousPosition, e.position, e.radius)) {
             continue;
         }
-        shot.alive = false;
+        const auto seen = shot.hitIds.begin() + shot.hits;
+        if (std::find(shot.hitIds.begin(), seen, e.id) != seen) continue;
+        if (shot.pierce > 0 && shot.hits < static_cast<int>(shot.hitIds.size())) {
+            shot.hitIds[static_cast<size_t>(shot.hits++)] = e.id;
+            --shot.pierce;
+        } else {
+            shot.alive = false;
+        }
         world.particles.burst(shot.position, palette::kLaser, 5, 140.0f, 0.25f);
         world.damageEnemy(e, shot.damage);
         return;  // one bullet damages one enemy
@@ -72,6 +86,7 @@ void enemyBodies(World& world) {
             for (Shield& shield : world.shields) {
                 if (shield.expired() || !shield.blocks(e.previousPosition, e.position, e.radius)) continue;
                 shield.absorb(config::kShieldRamCost);
+                world.sounds.push(Sound::ShieldHit);
                 e.contactCooldown = 0.8f;
                 e.state = EnemyState::Returning;
                 world.particles.shockwave(e.position, palette::kShield, 40.0f);

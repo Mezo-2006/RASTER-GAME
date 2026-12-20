@@ -1,7 +1,9 @@
 // GameplayTests.cpp - rules and state machine, driven through the real Game and
 // World classes. No window or OpenGL context is created.
 
+#include <algorithm>
 #include <array>
+#include <cstdio>
 
 #include "TestFramework.h"
 #include "core/Game.h"
@@ -39,6 +41,23 @@ Enemy& addEnemy(World& w, EnemyType type, const Vec2& at) {
 void click(Game& g, const Vec2& at) {
     g.mouseDown(MouseButton::Left, at, true);
     g.mouseUp(MouseButton::Left, at);
+}
+
+// Pours everything and waits until the last coin has landed.
+void finishDrop(Game& g) {
+    g.mouseDown(MouseButton::Left, {640, 400}, true);
+    for (int i = 0; i < 60 * 60 && !g.board().finished(); ++i) g.update(kStep);
+    g.mouseUp(MouseButton::Left, {640, 400});
+}
+
+// Plays through the coin drop and leaves the shop without buying.
+void skipBonus(Game& g) {
+    if (g.state() == GameState::CoinDrop) {
+        finishDrop(g);
+        run(g, 1.0f);
+        g.keyDown(13);
+    }
+    if (g.state() == GameState::Shop) g.activate(ui::ButtonAction::NextWave);
 }
 
 }  // namespace
@@ -331,6 +350,9 @@ TEST_CASE(menu_flow) {
     CHECK(g.state() == GameState::MainMenu);
     const ui::Button start = ui::buttonsFor(GameState::MainMenu).front();
     click(g, {start.rect.x + 10, start.rect.y + 10});
+    CHECK(g.state() == GameState::ModeSelect);
+    const ui::Button campaign = ui::buttonsFor(GameState::ModeSelect).front();
+    click(g, {campaign.rect.x + 10, campaign.rect.y + 10});
     CHECK(g.state() == GameState::Playing);
     g.keyDown(27);
     CHECK(g.state() == GameState::MainMenu);
@@ -459,8 +481,17 @@ TEST_CASE(wave_complete_then_next_wave) {
     CHECK(g.lastWaveBonus() == config::kWaveBonusPerWave);
     CHECK(g.world().stats.wavesCleared == 1);
     run(g, config::kIntermissionTime + 0.2f);
+    CHECK(g.state() == GameState::CoinDrop);
+    CHECK(g.board().startCoins() >= 12 + config::kWaveCoins);  // one per scout, plus the bonus
+    finishDrop(g);
+    CHECK(g.world().bank == g.board().banked());
+    run(g, 1.0f);
+    g.keyDown(' ');
+    CHECK(g.state() == GameState::Shop);
+    g.activate(ui::ButtonAction::NextWave);
     CHECK(g.state() == GameState::Playing);
     CHECK(g.world().waves.wave() == 2);
+    CHECK(g.world().waveCoins == 0);
 }
 
 TEST_CASE(clearing_every_wave_wins) {
@@ -474,6 +505,7 @@ TEST_CASE(clearing_every_wave_wins) {
             for (Enemy& e : g.world().enemies) g.world().destroyEnemy(e, true);
         }
         g.update(kStep);
+        skipBonus(g);
     }
     CHECK(g.state() == GameState::Victory);
     CHECK(g.world().stats.wavesCleared == WaveManager::totalWaves());
@@ -540,6 +572,224 @@ TEST_CASE(boss_wave_attacks) {
     }
     CHECK(sawEnemyFire);
     CHECK(w.bossBrain.pattern >= 3);
+}
+
+// -------------------------------------------------- coin drop, shop, upgrades
+
+TEST_CASE(coin_board_always_finishes_and_rewards_fairly) {
+    std::mt19937 rng{99};
+    for (const int haul : {1, 20, 60, 250}) {
+        double sum = 0.0;
+        double worst = 1e9;
+        double best = 0.0;
+        constexpr int kRounds = 40;
+        for (int round = 0; round < kRounds; ++round) {
+            CoinBoard b;
+            b.start(haul, rng);
+            b.setPouring(true);
+            int frames = 0;
+            while (!b.finished() && ++frames < 60 * 40) {
+                b.update(kStep);
+                CHECK(b.coins().size() <= CoinBoard::kMaxCoins + 12);
+            }
+            CHECK(b.finished());
+            int landed = 0;
+            for (const Bin& bin : b.bins()) landed += bin.coins;
+            CHECK(b.banked() <= landed * 3);
+            const double ratio = static_cast<double>(b.banked()) / haul;
+            sum += ratio;
+            worst = std::min(worst, ratio);
+            best = std::max(best, ratio);
+        }
+        std::printf("    haul %3d: average x%.2f, worst x%.2f, best x%.2f\n", haul, sum / kRounds, worst, best);
+        if (haul >= 20) CHECK(sum / kRounds > 1.0 && sum / kRounds < 5.0);
+    }
+}
+
+TEST_CASE(shop_spends_coins_once) {
+    Game g;
+    g.startRun(GameMode::BossRush);  // opens with the shop
+    CHECK(g.state() == GameState::Shop);
+    CHECK(g.world().bank == config::kBossRushCoins);
+    g.shop().offers() = {{UpgradeId::PowerCells, false}, {UpgradeId::BulletTime, false}};
+    g.keyDown('1');
+    CHECK(g.world().bank == config::kBossRushCoins - priceOf(Rarity::Common));
+    CHECK_NEAR(g.world().energy.maximum(), 120.0f, 1e-3f);
+    g.keyDown('1');  // already sold
+    g.keyDown('2');  // too expensive
+    g.keyDown('4');  // no such offer
+    CHECK(g.world().bank == config::kBossRushCoins - priceOf(Rarity::Common));
+    CHECK(!g.world().upgrades.has(UpgradeId::BulletTime));
+    g.keyDown('e');
+    CHECK(g.world().bank == config::kBossRushCoins - priceOf(Rarity::Common) - Shop::kFirstReroll);
+    g.keyDown('r');  // must not restart the run
+    CHECK(g.state() == GameState::Shop);
+    g.activate(ui::ButtonAction::NextWave);
+    CHECK(g.state() == GameState::Playing);
+    CHECK(g.world().waves.wave() == 1 && g.world().waves.spec().boss);
+    g.startRun(GameMode::Campaign);
+    CHECK(g.world().bank == 0);
+    CHECK(!g.world().upgrades.has(UpgradeId::PowerCells));
+    CHECK_NEAR(g.world().energy.maximum(), 100.0f, 1e-3f);
+}
+
+TEST_CASE(shop_offers_are_unique_and_respect_limits) {
+    std::mt19937 rng{5};
+    Upgrades owned;
+    for (int i = 0; i < kUpgradeCount; ++i) {
+        const UpgradeInfo& u = infoFor(static_cast<UpgradeId>(i));
+        CHECK(static_cast<int>(u.id) == i);  // catalogue order matches the enum
+        if (u.rarity == Rarity::Rare) {
+            for (int k = 0; k < u.maxLevel; ++k) owned.add(u.id);
+        }
+    }
+    Shop shop;
+    for (int round = 0; round < 200; ++round) {
+        shop.open(1 + round % 12, round % 2 == 0, owned, rng);
+        CHECK(shop.offers().size() == static_cast<size_t>(Shop::kOffers));
+        bool legendary = false;
+        for (size_t i = 0; i < shop.offers().size(); ++i) {
+            const UpgradeInfo& u = infoFor(shop.offers()[i].id);
+            CHECK(u.rarity != Rarity::Rare);
+            legendary = legendary || u.rarity == Rarity::Legendary;
+            for (size_t j = 0; j < i; ++j) CHECK(shop.offers()[j].id != shop.offers()[i].id);
+        }
+        if (round % 2 == 0) CHECK(legendary);  // after a boss
+    }
+    for (int i = 0; i < kUpgradeCount; ++i) {
+        while (owned.canTake(static_cast<UpgradeId>(i)) && owned.level(static_cast<UpgradeId>(i)) < 9) {
+            owned.add(static_cast<UpgradeId>(i));
+        }
+    }
+    shop.open(12, true, owned, rng);  // everything owned: only the repeatable one is left
+    CHECK(shop.offers().size() == 1);
+}
+
+TEST_CASE(weapon_upgrades_work) {
+    World w = emptyWorld();
+    w.applyUpgrade(UpgradeId::TwinCannon);
+    w.applyUpgrade(UpgradeId::HeavyRounds);
+    PlayerIntent intent;
+    intent.firing = true;
+    w.update(kStep, intent);
+    CHECK(w.projectiles.size() == 2);
+    CHECK_NEAR(w.projectiles.front().damage, 2.0f, 1e-3f);
+
+    w = emptyWorld();
+    w.applyUpgrade(UpgradeId::PrismLaser);
+    w.applyUpgrade(UpgradeId::LeanRaster);
+    w.fireLaser({200, 400}, {600, 400});
+    CHECK(w.lasers.size() == 3);
+    CHECK_NEAR(w.energy.value(), 100.0f - 18.0f, 1e-3f);
+
+    w = emptyWorld();
+    w.applyUpgrade(UpgradeId::SupernovaLine);
+    addEnemy(w, EnemyType::Scout, {400, 400});
+    addEnemy(w, EnemyType::Tank, {400, 480});  // beside the line, inside the explosion
+    w.fireLaser({200, 400}, {600, 400});
+    CHECK_NEAR(w.enemies[1].health, statsFor(EnemyType::Tank).health - 3.0f, 1e-3f);
+
+    w = emptyWorld();
+    w.applyUpgrade(UpgradeId::TwinCurve);
+    w.launchMissile({Vec2{100, 300}, Vec2{200, 500}, Vec2{600, 500}, Vec2{700, 300}});
+    CHECK(w.missiles.size() == 2);
+    CHECK_NEAR(w.missiles[1].control[1].y, 100.0f, 1e-2f);  // mirrored about the chord
+    w.applyUpgrade(UpgradeId::ClusterCurve);
+    w.explodeMissile(w.missiles[0], nullptr);
+    CHECK(w.projectiles.size() == 10);
+}
+
+TEST_CASE(piercing_bullet_hits_each_enemy_once) {
+    World w = emptyWorld();
+    addEnemy(w, EnemyType::Tank, {640, 400});
+    Projectile shot = makeProjectile({640, 300}, {0, 300}, true);
+    shot.pierce = 2;
+    w.projectiles.push_back(shot);
+    run(w, 1.0f);
+    CHECK(w.enemies.size() == 1);
+    CHECK_NEAR(w.enemies[0].health, statsFor(EnemyType::Tank).health - 1.0f, 1e-3f);
+}
+
+TEST_CASE(mirror_shield_returns_fire) {
+    World w = emptyWorld();
+    w.applyUpgrade(UpgradeId::MirrorShield);
+    w.raiseShield(w.core.position, 150);
+    w.projectiles.push_back(makeProjectile({300, 260}, normalized(w.core.position - Vec2{300, 260}) * 400.0f, false));
+    run(w, 1.0f);
+    CHECK(w.projectiles.size() == 1 && w.projectiles[0].fromPlayer);
+    CHECK_NEAR(w.core.health, 100.0f, 1e-3f);
+}
+
+TEST_CASE(phoenix_core_saves_the_core_once) {
+    World w = emptyWorld();
+    w.applyUpgrade(UpgradeId::PhoenixCore);
+    w.damageCore(1000.0f);
+    CHECK(!w.defeated());
+    CHECK_NEAR(w.core.health, 50.0f, 1e-3f);
+    w.damageCore(1000.0f);
+    CHECK(w.defeated());
+}
+
+TEST_CASE(bullet_time_slows_the_battle_for_a_limited_time) {
+    Game g;
+    g.startRun();
+    g.world().applyUpgrade(UpgradeId::BulletTime);
+    g.mouseDown(MouseButton::Left, {300, 400}, true);
+    const float t0 = g.world().time;
+    run(g, 1.0f);
+    CHECK_NEAR(g.world().time - t0, 0.4f, 0.03f);
+    run(g, 3.0f);
+    const float t1 = g.world().time;
+    run(g, 1.0f);
+    CHECK_NEAR(g.world().time - t1, 1.0f, 0.03f);
+}
+
+TEST_CASE(pickups_are_collected_by_the_ship) {
+    World w = emptyWorld();
+    w.player.health = 50.0f;
+    w.energy.trySpend(80.0f);
+    for (int i = 0; i < static_cast<int>(PickupType::Count); ++i) {
+        w.pickups.push_back({w.player.position + Vec2{0, 30}, static_cast<PickupType>(i), 0.0f, true});
+    }
+    w.pickups.push_back({{60, 300}, PickupType::Coins, 0.0f, true});  // out of reach: falls away
+    run(w, 4.0f);
+    CHECK(w.pickups.empty());
+    CHECK(w.waveCoins == 1 + 5);
+    CHECK_NEAR(w.player.health, 80.0f, 1e-3f);
+    CHECK(w.overdrive > 0.0f);
+}
+
+TEST_CASE(game_modes) {
+    CHECK(WaveManager::waveCount(GameMode::Endless) == 0);
+    for (int wave = 1; wave <= 60; ++wave) {
+        const WaveSpec s = WaveManager::specFor(GameMode::Endless, wave);
+        CHECK(s.boss == (wave % 6 == 0));
+        World w;
+        w.reset(GameMode::Endless);
+        w.startWave(wave);
+        CHECK(w.waves.wave() == wave && !w.waves.isFinalWave());
+        run(w, 8.0f);
+        for (const Enemy& e : w.enemies) CHECK(e.slot.y > config::kPlayerY + 100.0f);  // formation fits
+    }
+    for (int wave = 1; wave <= WaveManager::waveCount(GameMode::BossRush); ++wave) {
+        CHECK(WaveManager::specFor(GameMode::BossRush, wave).boss);
+    }
+    World hard;
+    hard.reset(GameMode::Hardcore);
+    CHECK(hard.player.lives == 1);
+    CHECK(hard.coinsToDrop() == 2 * config::kWaveCoins);
+}
+
+TEST_CASE(sounds_are_queued_and_bounded) {
+    Game g;
+    g.startRun();
+    CHECK(g.music() == Music::Battle);
+    bool fanfare = false;
+    for (const Sound s : g.takeSounds()) fanfare = fanfare || s == Sound::WaveStart;
+    CHECK(fanfare);
+    for (int i = 0; i < 1000; ++i) g.world().sounds.push(Sound::Shoot);
+    CHECK(g.takeSounds().size() <= 48);
+    CHECK(g.takeSounds().empty());
 }
 
 int main() { return testfw::runAll("GameplayTests"); }

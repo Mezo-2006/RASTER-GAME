@@ -8,7 +8,8 @@ namespace raster {
 class EnergySystem {
 public:
     float value() const { return value_; }
-    float fraction() const { return value_ / config::kMaxEnergy; }
+    float maximum() const { return max_; }
+    float fraction() const { return value_ / max_; }
     bool canAfford(float cost) const { return value_ + 1e-4f >= cost; }
 
     // Spends only when affordable; never goes negative.
@@ -20,14 +21,21 @@ public:
     }
 
     void update(float dt) {
-        value_ += config::kEnergyRegenPerSecond * dt;
-        if (value_ > config::kMaxEnergy) value_ = config::kMaxEnergy;
+        value_ += regen_ * dt;
+        if (value_ > max_) value_ = max_;
     }
 
-    void reset() { value_ = config::kMaxEnergy; }
+    void reset() { value_ = max_; }
+    void add(float amount) { value_ = value_ + amount > max_ ? max_ : value_ + amount; }
+
+    // Permanent upgrades for this run.
+    void raiseMaximum(float amount) { max_ += amount; add(amount); }
+    void raiseRegen(float fraction) { regen_ += config::kEnergyRegenPerSecond * fraction; }
 
 private:
     float value_ = config::kMaxEnergy;
+    float max_ = config::kMaxEnergy;
+    float regen_ = config::kEnergyRegenPerSecond;
 };
 
 }  // namespace raster

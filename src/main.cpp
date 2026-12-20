@@ -12,8 +12,10 @@
 #include <algorithm>
 #include <fstream>
 #include <memory>
+#include <random>
 #include <string>
 
+#include "audio/Audio.h"
 #include "core/Config.h"
 #include "core/DemoTour.h"
 #include "core/Game.h"
@@ -111,6 +113,9 @@ void tick(int) {
     }
 
     a.game.update(dt);
+    for (const Sound sound : a.game.takeSounds()) audio::play(sound);
+    audio::setMusic(a.game.music());
+    audio::setMuted(a.game.muted());
     if (a.game.quitRequested()) {
         glutLeaveMainLoop();
         return;
@@ -222,10 +227,15 @@ int main(int argc, char** argv) {
     glutCloseFunc(closed);
     glutIgnoreKeyRepeat(1);
 
+    if (!app().tour) {  // the tour stays silent and repeatable
+        app().game.seed(std::random_device{}());
+        audio::start();
+    }
     app().lastTicks = glutGet(GLUT_ELAPSED_TIME);
     app().nextFrame = app().lastTicks;
     glutTimerFunc(0, tick, 0);
     glutMainLoop();
+    audio::stop();
 
     const App& a = app();
     if (!a.fpsLogPath.empty() && a.lastFrameTicks > a.firstFrameTicks) {

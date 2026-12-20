@@ -7,7 +7,7 @@ void Player::update(float dt, float moveAxis, const Vec2& aim) {
     time += dt;
 
     // Frame-rate independent movement: distance = speed * seconds.
-    position.x = clampf(position.x + moveAxis * config::kPlayerSpeed * dt,
+    position.x = clampf(position.x + moveAxis * speed * dt,
                         config::kPlayerMargin, config::kWorldWidth - config::kPlayerMargin);
 
     // Smoothly lean into the direction of travel.
@@ -37,7 +37,7 @@ bool Player::damage(float amount) {
         return false;
     }
     --lives;
-    health = lives > 0 ? config::kPlayerMaxHealth : 0.0f;
+    health = lives > 0 ? maxHealth : 0.0f;
     invulnerable = config::kPlayerInvulnerableTime;
     return true;
 }

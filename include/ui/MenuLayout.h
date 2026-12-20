@@ -21,7 +21,11 @@ struct Rect {
     }
 };
 
-enum class ButtonAction { Start, HowToPlay, Exit, Resume, Restart, MainMenu };
+enum class ButtonAction {
+    Start, HowToPlay, Exit, Resume, Restart, MainMenu,
+    PlayCampaign, PlayEndless, PlayBossRush, PlayHardcore,  // mode select
+    Offer1, Offer2, Offer3, Offer4, Reroll, NextWave        // shop
+};
 
 struct Button {
     Rect rect;
@@ -29,6 +33,7 @@ struct Button {
     ButtonAction action;
 };
 
+// Buttons 0-3 of ModeSelect are the mode cards, of Shop the offer cards.
 // Buttons shown in a state (empty while playing).
 std::vector<Button> buttonsFor(GameState state);
 

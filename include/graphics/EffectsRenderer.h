@@ -11,6 +11,7 @@ void drawShields(const World& world);
 void drawLasers(const World& world);
 void drawMissiles(const World& world);
 void drawProjectiles(const World& world);
+void drawPickups(const World& world);
 void drawBossTelegraph(const World& world);
 void drawParticles(const World& world);
 // Live preview of the shape being drawn, plus the aiming reticle.

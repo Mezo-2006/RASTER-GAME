@@ -126,15 +126,16 @@ std::string timeString(float seconds) {
 void endStatistics(const Game& game, const Color& accent) {
     const World& w = game.world();
     gfx::panel(400.0f, 214.0f, 480.0f, 300.0f, accent);
-    gfx::text(kCentre, 480.0f, 11.0f, "FINAL SCORE", palette::kTextDim, gfx::Align::Center);
+    gfx::text(kCentre, 480.0f, 11.0f, std::string(modeName(w.waves.mode())) + "  -  FINAL SCORE", palette::kTextDim, gfx::Align::Center);
     gfx::glowText(kCentre, 434.0f, 34.0f, std::to_string(w.score.score()), palette::kText,
                   gfx::Align::Center, 3.0f);
     const bool record = w.score.score() > 0 && w.score.score() >= w.score.highScore();
     gfx::text(kCentre, 410.0f, 10.0f,
               record ? "NEW SESSION RECORD" : "SESSION BEST  " + std::to_string(w.score.highScore()),
               record ? palette::kCore : palette::kTextDim, gfx::Align::Center);
-    statLine(376.0f, "WAVES SURVIVED", std::to_string(w.stats.wavesCleared) + " / " +
-                                           std::to_string(WaveManager::totalWaves()));
+    const int total = WaveManager::waveCount(w.waves.mode());
+    statLine(376.0f, "WAVES SURVIVED", std::to_string(w.stats.wavesCleared) +
+                                           (total > 0 ? " / " + std::to_string(total) : ""));
     statLine(346.0f, "ENEMIES DESTROYED", std::to_string(w.stats.enemiesDestroyed));
     statLine(316.0f, "BEST COMBO", std::to_string(w.score.bestCombo()));
     statLine(286.0f, "DRAWN  LASER / SHIELD / CURVE",
@@ -149,21 +150,25 @@ void endStatistics(const Game& game, const Color& accent) {
 void drawButtons(const Game& game) {
     const auto buttons = buttonsFor(game.state());
     for (size_t i = 0; i < buttons.size(); ++i) {
-        const Rect& r = buttons[i].rect;
-        const bool selected = static_cast<int>(i) == game.selectedButton();
-        const Color accent = selected ? palette::kLaser : palette::kShield;
-        const float grow = selected ? 6.0f : 0.0f;
-
-        gfx::panel(r.x - grow, r.y, r.w + grow * 2.0f, r.h, accent, selected ? 1.0f : 0.7f);
-        if (selected) {
-            gfx::radialGlow({r.x + r.w * 0.5f, r.y + r.h * 0.5f}, 150.0f, accent.withAlpha(0.18f));
-            const float pulse = 4.0f * std::sin(game.uiTime() * 6.0f);
-            gfx::text(r.x - 28.0f - pulse, r.y + 17.0f, 17.0f, ">", accent);
-            gfx::text(r.x + r.w + 16.0f + pulse, r.y + 17.0f, 17.0f, "<", accent);
-        }
-        gfx::glowText(r.x + r.w * 0.5f, r.y + 18.0f, 16.0f, buttons[i].label,
-                      selected ? palette::kText : palette::kTextDim, gfx::Align::Center, 2.0f);
+        drawButton(game, buttons[i], static_cast<int>(i), buttons[i].label);
     }
+}
+
+void drawButton(const Game& game, const Button& button, int index, const std::string& label) {
+    const Rect& r = button.rect;
+    const bool selected = index == game.selectedButton();
+    const Color accent = selected ? palette::kLaser : palette::kShield;
+    const float grow = selected ? 6.0f : 0.0f;
+
+    gfx::panel(r.x - grow, r.y, r.w + grow * 2.0f, r.h, accent, selected ? 1.0f : 0.7f);
+    if (selected) {
+        gfx::radialGlow({r.x + r.w * 0.5f, r.y + r.h * 0.5f}, 150.0f, accent.withAlpha(0.18f));
+        const float pulse = 4.0f * std::sin(game.uiTime() * 6.0f);
+        gfx::text(r.x - 28.0f - pulse, r.y + 17.0f, 17.0f, ">", accent);
+        gfx::text(r.x + r.w + 16.0f + pulse, r.y + 17.0f, 17.0f, "<", accent);
+    }
+    gfx::glowText(r.x + r.w * 0.5f, r.y + 18.0f, 16.0f, label,
+                  selected ? palette::kText : palette::kTextDim, gfx::Align::Center, 2.0f);
 }
 
 void drawMainMenu(const Game& game) {
@@ -183,7 +188,7 @@ void drawMainMenu(const Game& game) {
     }
     gfx::text(kCentre, 62.0f, 10.0f, "BRESENHAM LINE   /   MIDPOINT CIRCLE   /   CUBIC BEZIER",
               palette::kTextDim, gfx::Align::Center);
-    gfx::text(kCentre, 34.0f, 9.0f, "MOUSE OR ARROWS + ENTER      F11 FULLSCREEN      ESC EXIT",
+    gfx::text(kCentre, 34.0f, 9.0f, "MOUSE OR ARROWS + ENTER      M SOUND      F11 FULLSCREEN      ESC EXIT",
               palette::kTextDim, gfx::Align::Center);
 }
 
@@ -191,7 +196,7 @@ void drawHowToPlay(const Game& game) {
     dim(0.35f);
     heading("HOW TO PLAY", 668.0f, 28.0f, palette::kText);
     gfx::text(kCentre, 640.0f, 11.0f,
-              "Defend the energy core. Survive every wave. Destroy the OVERMIND.",
+              "Defend the core from the space chickens. Catch drumsticks and gifts. Drop your coins, buy upgrades.",
               palette::kTextDim, gfx::Align::Center);
 
     struct Card { const char* title; const char* line1; const char* line2; const char* line3; Color color; };
@@ -240,7 +245,7 @@ void drawHowToPlay(const Game& game) {
         {"A / D  or  LEFT / RIGHT", "Move ship"},   {"SPACE", "Fire cannon (aims at mouse)"},
         {"1  2  3", "Select weapon"},               {"MOUSE", "Draw weapons"},
         {"RIGHT CLICK", "Cancel drawing"},          {"P  /  R", "Pause  /  Restart"},
-        {"X", "Algorithm X-Ray overlay"},           {"ESC  /  F11", "Menu  /  Fullscreen"}};
+        {"X  /  M", "Algorithm X-Ray  /  Sound"},           {"ESC  /  F11", "Menu  /  Fullscreen"}};
     for (int i = 0; i < 8; ++i) {
         const float y = 297.0f - static_cast<float>(i) * 25.0f;
         gfx::text(66.0f, y, 10.0f, controls[i][0], palette::kText);
@@ -283,8 +288,8 @@ void drawWaveComplete(const Game& game) {
               palette::kText.withAlpha(k), gfx::Align::Center);
     const int next = game.world().waves.wave() + 1;
     gfx::text(kCentre, 396.0f, 11.0f,
-              std::string("NEXT:  ") + WaveManager::specFor(next).name + "  IN  " +
-                  std::to_string(static_cast<int>(std::ceil(game.intermissionLeft()))),
+              std::to_string(game.world().coinsToDrop()) + " COINS TO DROP      NEXT:  " +
+                  WaveManager::specFor(game.world().waves.mode(), next).name,
               palette::kTextDim.withAlpha(k), gfx::Align::Center);
     gfx::bar(440.0f, 374.0f, 400.0f, 6.0f, game.intermissionLeft() / config::kIntermissionTime,
              palette::kCore);

@@ -22,6 +22,8 @@ struct EnergyCore {
         damageFlash = 1.0f;
     }
 
+    void repair(float amount) { health = clampf(health + amount, 0.0f, config::kCoreMaxHealth); }
+
     bool destroyed() const { return health <= 0.0f; }
 };
 

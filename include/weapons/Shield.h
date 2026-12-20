@@ -16,13 +16,15 @@ struct Shield {
     float age = 0.0f;
     float hitFlash = 0.0f;
     int durability = config::kShieldDurability;
+    int maxDurability = config::kShieldDurability;
+    float lifetime = config::kShieldLifetime;
 
-    bool expired() const { return age >= config::kShieldLifetime || durability <= 0; }
+    bool expired() const { return age >= lifetime || durability <= 0; }
     float healthFraction() const {
-        return clampf(static_cast<float>(durability) / config::kShieldDurability, 0.0f, 1.0f);
+        return clampf(static_cast<float>(durability) / static_cast<float>(maxDurability), 0.0f, 1.0f);
     }
     float timeFraction() const {
-        return clampf(1.0f - age / config::kShieldLifetime, 0.0f, 1.0f);
+        return clampf(1.0f - age / lifetime, 0.0f, 1.0f);
     }
 
     void update(float dt) {

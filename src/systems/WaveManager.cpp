@@ -15,7 +15,14 @@ constexpr WaveSpec kWaves[] = {
     {"IRON WALL",        12,   8,    4,   0,   false, 1.14f, 3.0f, 3.0f, 2},
     {"FREEFALL",         12,  10,    4,   8,   false, 1.22f, 2.8f, 2.5f, 3},
     {"THE SWARM",        14,  12,    6,  12,   false, 1.32f, 2.6f, 2.1f, 3},
-    {"OVERMIND",          8,   0,    0,   0,   true,  1.25f, 2.6f, 3.0f, 2},
+    {"OVERMIND",          8,   0,    0,   0,   true,  1.25f, 2.6f, 3.0f, 2, 1.5f},
+};
+
+constexpr WaveSpec kBossRush[] = {
+    {"OVERMIND MK I",     4,   0,    0,   0,   true,  1.00f, 3.0f, 3.6f, 1, 0.7f},
+    {"OVERMIND MK II",    6,   0,    0,   4,   true,  1.12f, 2.8f, 3.2f, 2, 1.3f},
+    {"OVERMIND MK III",   8,   4,    0,   4,   true,  1.25f, 2.5f, 2.8f, 2, 2.2f},
+    {"OVERMIND OMEGA",    8,   6,    0,   6,   true,  1.40f, 2.2f, 2.4f, 3, 3.4f},
 };
 
 constexpr int kMaxPerRow = 12;
@@ -30,9 +37,59 @@ const WaveSpec& WaveManager::specFor(int wave) {
     return kWaves[std::clamp(wave, 1, totalWaves()) - 1];
 }
 
+const char* modeName(GameMode mode) {
+    switch (mode) {
+        case GameMode::Campaign: return "CAMPAIGN";
+        case GameMode::Endless: return "ENDLESS";
+        case GameMode::BossRush: return "BOSS RUSH";
+        case GameMode::Hardcore: return "HARDCORE";
+    }
+    return "?";
+}
+
+int WaveManager::waveCount(GameMode mode) {
+    if (mode == GameMode::Endless) return 0;
+    if (mode == GameMode::BossRush) return static_cast<int>(sizeof(kBossRush) / sizeof(kBossRush[0]));
+    return totalWaves();
+}
+
+WaveSpec WaveManager::specFor(GameMode mode, int wave) {
+    wave = std::max(wave, 1);
+    if (mode == GameMode::BossRush) return kBossRush[std::min(wave, waveCount(mode)) - 1];
+    if (mode == GameMode::Endless) {
+        // The table repeats; every lap adds enemies, health and speed.
+        WaveSpec s = specFor((wave - 1) % totalWaves() + 1);
+        const int lap = (wave - 1) / totalWaves();
+        const float k = static_cast<float>(lap);
+        if (lap > 0) {
+            s.scouts = std::min(s.scouts + 3 * lap, s.boss ? 12 : 24);
+            if (!s.boss) {
+                s.strikers = std::min(s.strikers + 2 * lap, 12);
+                s.tanks = std::min(s.tanks + 2 * lap, 12);
+                s.divers = std::min(s.divers + 2 * lap, 12);
+            }
+        }
+        s.healthMultiplier *= 1.0f + 0.6f * k;
+        s.speedMultiplier = std::min(s.speedMultiplier + 0.15f * k, 2.0f);
+        s.fireInterval = std::max(s.fireInterval - 0.3f * k, 1.3f);
+        s.diveInterval = std::max(s.diveInterval - 0.3f * k, 1.2f);
+        s.diveGroup = std::min(s.diveGroup + lap, 6);
+        return s;
+    }
+    WaveSpec s = specFor(wave);
+    if (mode == GameMode::Hardcore) {
+        s.speedMultiplier *= 1.2f;
+        s.fireInterval *= 0.8f;
+        s.diveInterval *= 0.8f;
+    }
+    return s;
+}
+
 void WaveManager::start(int wave) {
-    wave_ = std::clamp(wave, 1, totalWaves());
-    const WaveSpec& spec = specFor(wave_);
+    wave_ = std::max(wave, 1);
+    if (waveCount(mode_) > 0) wave_ = std::min(wave_, waveCount(mode_));
+    spec_ = specFor(mode_, wave_);
+    const WaveSpec& spec = spec_;
     queue_.clear();
     next_ = 0;
     spawnTimer_ = 0.6f;
@@ -72,6 +129,10 @@ void WaveManager::update(float dt, std::vector<Enemy>& enemies, const Vec2& play
             const Spawn& s = queue_[next_];
             std::uniform_real_distribution<float> phase(0.0f, 2.0f * kPi);
             Enemy e = makeEnemy(takeId(), s.type, s.slot, phase(rng));
+            // Boss waves toughen the boss only; one-hit escorts stay one-hit.
+            if (!spec_.boss || s.type == EnemyType::Boss || mode_ == GameMode::Endless) {
+                e.health = e.maxHealth = e.maxHealth * spec_.healthMultiplier;
+            }
             const Vec2 start = s.type == EnemyType::Boss
                                    ? Vec2{config::kWorldWidth * 0.5f, config::kWorldHeight + 120.0f}
                                    : Vec2{next_ % 2 == 0 ? -40.0f : config::kWorldWidth + 40.0f,

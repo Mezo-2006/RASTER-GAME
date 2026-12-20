@@ -1,11 +1,14 @@
 #pragma once
 // Game.h - lifecycle, state machine and input handling. Contains no OpenGL.
 
+#include <random>
 #include <vector>
 
 #include "core/GameState.h"
 #include "core/InputManager.h"
 #include "core/World.h"
+#include "systems/CoinBoard.h"
+#include "systems/Upgrades.h"
 #include "ui/MenuLayout.h"
 #include "weapons/DrawingTool.h"
 
@@ -29,7 +32,10 @@ public:
     void mouseUp(MouseButton button, const Vec2& world);
 
     // ---- Commands ------------------------------------------------------------
-    void startRun();  // new run, straight into Playing
+    void startRun();  // new run in the current mode
+    void startRun(GameMode mode) { mode_ = mode; startRun(); }
+    void seed(unsigned value) { rng_.seed(value); }  // shop and coin-board luck
+    std::vector<Sound> takeSounds();
     void showMainMenu();
     void togglePause();
     void pauseIfRunning();  // used when the window is minimised or hidden
@@ -53,12 +59,24 @@ public:
     int selectedButton() const { return selected_; }
     int lastWaveBonus() const { return lastWaveBonus_; }
     int coreBonus() const { return coreBonus_; }
+    GameMode mode() const { return mode_; }
+    const CoinBoard& board() const { return board_; }
+    const Shop& shop() const { return shop_; }
+    Shop& shop() { return shop_; }  // for tests and the screenshot script
+    float focus() const { return focus_ / config::kFocusTime; }  // Bullet Time left, 0..1
+    Music music() const;
+    bool muted() const { return muted_; }
 
 private:
     void enter(GameState next);
     void simulate(float dt);
     bool inMenu() const;
     void pressInArena(const Vec2& at);
+    void updateCoinDrop(float dt);
+    void openShop(bool bossCleared);
+    void buy(int index);
+    void moveSelection(int step);
+    bool runInProgress() const;
 
     GameState state_ = GameState::MainMenu;
     GameState resumeState_ = GameState::Playing;
@@ -76,6 +94,15 @@ private:
     int selected_ = 0;
     int lastWaveBonus_ = 0;
     int coreBonus_ = 0;
+
+    GameMode mode_ = GameMode::Campaign;
+    CoinBoard board_;
+    Shop shop_;
+    std::mt19937 rng_{4242};
+    SoundQueue sounds_;
+    int nextWave_ = 1;
+    float focus_ = config::kFocusTime;
+    bool muted_ = false;
 };
 
 }  // namespace raster

@@ -64,7 +64,8 @@ void dashedLine(const Vec2& a, const Vec2& b, const Color& color) {
 void laserPreview(const World& w, const DrawingTool& tool, const Vec2& mouse) {
     const Point a = toPoint(tool.anchor);
     const Point b = toPoint(mouse);
-    const bool affordable = w.energy.canAfford(config::kLaserCost);
+    const float cost = w.energyCost(config::kLaserCost);
+    const bool affordable = w.energy.canAfford(cost);
     const Color color = affordable ? palette::kLaser : palette::kEnemy;
     const std::vector<Point> pixels = bresenhamLine(a.x, a.y, b.x, b.y);
 
@@ -76,12 +77,14 @@ void laserPreview(const World& w, const DrawingTool& tool, const Vec2& mouse) {
     gfx::radialGlow(tool.anchor, 16.0f, color.withAlpha(0.8f));
     gfx::radialGlow(mouse, 16.0f, color.withAlpha(0.8f));
     gfx::text(mouse.x + 16.0f, mouse.y - 4.0f, 10.0f,
-              affordable ? std::to_string(pixels.size()) + " PX   -20 EN" : "LOW ENERGY", color);
+              affordable ? std::to_string(pixels.size()) + " PX   -" +
+                               std::to_string(static_cast<int>(cost)) + " EN"
+                         : "LOW ENERGY", color);
 }
 
 void shieldPreview(const World& w, const DrawingTool& tool, const Vec2& mouse) {
     const int radius = clampShieldRadius(distance(tool.anchor, mouse));
-    const float cost = shieldCost(radius);
+    const float cost = w.energyCost(shieldCost(radius));
     const bool affordable = w.energy.canAfford(cost) &&
                             static_cast<int>(w.shields.size()) < config::kMaxActiveShields;
     const Color color = affordable ? palette::kShield : palette::kEnemy;
@@ -97,7 +100,7 @@ void shieldPreview(const World& w, const DrawingTool& tool, const Vec2& mouse) {
 
 void missilePreview(const World& w, const DrawingTool& tool, const Vec2& mouse, float time) {
     const std::array<Vec2, 4> control = previewControlPoints(tool.controlPoints, mouse);
-    const bool affordable = w.energy.canAfford(config::kMissileCost);
+    const bool affordable = w.energy.canAfford(w.energyCost(config::kMissileCost));
     const Color color = affordable ? palette::kMissile : palette::kEnemy;
 
     for (size_t i = 0; i < tool.controlPoints.size(); ++i) {
@@ -127,6 +130,11 @@ void reticle(const Vec2& m, const Color& color, float time) {
     gfx::radialGlow(m, 5.0f, color);
 }
 
+// Small speckle on an egg shell.
+std::vector<Vec2> regularSpot(float r) {
+    return gfx::regularPolygon({0.25f * r, -0.35f * r}, 0.28f * r, 6, 0.0f);
+}
+
 }  // namespace
 
 void drawShields(const World& w) {
@@ -149,9 +157,9 @@ void drawShields(const World& w) {
                     color.withAlpha(0.22f * (1.0f - ripple)), 1.4f);
 
         // Durability pips above the shield.
-        const float x0 = static_cast<float>(s.center.x) - config::kShieldDurability * 4.0f;
+        const float x0 = static_cast<float>(s.center.x) - static_cast<float>(s.maxDurability) * 4.0f;
         const float y = static_cast<float>(s.center.y + s.radius) + 7.0f;
-        for (int i = 0; i < config::kShieldDurability; ++i) {
+        for (int i = 0; i < s.maxDurability; ++i) {
             gfx::fillRect(x0 + static_cast<float>(i) * 8.0f, y, 6.0f, 3.0f,
                           color.withAlpha(i < s.durability ? 0.9f : 0.18f));
         }
@@ -162,7 +170,7 @@ void drawLasers(const World& w) {
     for (const Laser& l : w.lasers) {
         const float fade = l.fade();
         // Every beam layer is the SAME Bresenham point list, drawn as GL_POINTS.
-        gfx::glowPoints(l.pixels, palette::kLaser.withAlpha(fade), 3.0f + 4.0f * fade);
+        gfx::glowPoints(l.pixels, palette::kLaser.withAlpha(fade), l.halfWidth * 0.6f + 4.0f * fade);
         gfx::points(l.pixels, palette::kWhite.withAlpha(fade), 2.0f * fade + 0.5f);
         gfx::radialGlow(toVec2(l.start), 34.0f * fade, palette::kLaser.withAlpha(fade));
         gfx::radialGlow(toVec2(l.end), 34.0f * fade, palette::kLaser.withAlpha(fade));
@@ -201,11 +209,138 @@ void drawProjectiles(const World& w) {
             gfx::glowLine(p.position - direction * 18.0f, p.position, palette::kLaser, 2.4f);
             gfx::radialGlow(p.position, 8.0f, palette::kText.withAlpha(0.9f));
         } else {
+            // Egg: wobbles and spins, with a soft red glow so it stays dangerous.
+            const float r = std::max(p.radius, 4.0f);
+            const float seed = p.position.x * 0.07f + p.position.y * 0.05f;
+            const float spin = w.time * 140.0f + seed * 57.0f;
+            const float wobble = 18.0f * std::sin(w.time * 9.0f + seed);
             gfx::glowLine(p.position - direction * 22.0f, p.position,
-                          palette::kEnemyShot.withAlpha(0.6f), 2.0f);
-            gfx::radialGlow(p.position, p.radius * 2.6f, palette::kEnemy);
-            gfx::radialGlow(p.position, p.radius, palette::kText);
+                          palette::kEnemyShot.withAlpha(0.45f), 2.0f);
+            gfx::radialGlow(p.position, r * 3.2f, palette::kEnemy.withAlpha(0.75f));
+            std::vector<Vec2> egg;
+            egg.reserve(16);
+            for (int i = 0; i < 16; ++i) {
+                const float t = 6.2831853f * static_cast<float>(i) / 16.0f;
+                egg.push_back({0.82f * r * std::cos(t) * (1.0f - 0.2f * std::sin(t)),
+                               1.2f * r * std::sin(t)});
+            }
+            glPushMatrix();
+            glTranslatef(p.position.x, p.position.y, 0.0f);
+            glRotatef(wobble + 0.25f * spin, 0.0f, 0.0f, 1.0f);
+            gfx::fillPolygon(egg, palette::kText.withAlpha(0.92f));
+            gfx::strokePolygon(egg, palette::kEnemyShot, 1.6f);
+            gfx::fillPolygon(regularSpot(r), palette::kEnemy.withAlpha(0.55f));
+            gfx::radialGlow({-0.3f * r, 0.45f * r}, r * 0.5f, palette::kWhite.withAlpha(0.8f));
+            glPopMatrix();
         }
+    }
+}
+
+namespace {
+
+Color pickupColor(PickupType t) {
+    switch (t) {
+        case PickupType::Repair: return palette::kCore;
+        case PickupType::Energy: return palette::kShield;
+        case PickupType::Overdrive: return palette::kMissile;
+        case PickupType::CorePatch: return palette::kCore;
+        case PickupType::Coins: return palette::kLaser;
+        default: return palette::kStriker;
+    }
+}
+
+// Type mark drawn on the gift badge (about 12 units wide).
+void pickupSymbol(PickupType t, const Color& c) {
+    switch (t) {
+        case PickupType::Repair:
+            gfx::fillRect(-1.6f, -5.0f, 3.2f, 10.0f, c);
+            gfx::fillRect(-5.0f, -1.6f, 10.0f, 3.2f, c);
+            break;
+        case PickupType::Energy:
+            gfx::fillPolygon({{1.5f, 6.5f}, {-4.5f, -0.5f}, {-0.5f, -0.5f}, {-2.0f, -6.5f},
+                              {4.5f, 1.0f}, {0.5f, 1.0f}}, c);
+            break;
+        case PickupType::Overdrive:
+            for (const float y : {-1.0f, -5.0f}) {
+                gfx::line({-4.5f, y}, {0.0f, y + 4.0f}, c, 2.0f);
+                gfx::line({0.0f, y + 4.0f}, {4.5f, y}, c, 2.0f);
+            }
+            break;
+        case PickupType::CorePatch:
+            gfx::fillPolygon(gfx::regularPolygon({0, 0}, 5.2f, 6, 0.0f), c.withAlpha(0.45f));
+            gfx::strokePolygon(gfx::regularPolygon({0, 0}, 5.2f, 6, 0.0f), c, 1.6f);
+            break;
+        case PickupType::Coins:
+            gfx::strokePolygon(gfx::regularPolygon({0, 0}, 4.8f, 12, 0.0f), c, 2.0f);
+            break;
+        default: break;
+    }
+}
+
+void drawDrumstick(const Pickup& p) {
+    const Color meat = palette::kStriker;
+    gfx::radialGlow({0, 0}, 26.0f, meat.withAlpha(0.22f));
+    glPushMatrix();
+    glRotatef(35.0f + p.age * 70.0f, 0.0f, 0.0f, 1.0f);
+    // bone with two knobs
+    gfx::line({4.0f, 0.0f}, {13.0f, 0.0f}, palette::kText, 3.0f);
+    gfx::fillPolygon(gfx::regularPolygon({14.5f, 2.6f}, 2.7f, 8, 0.0f), palette::kText);
+    gfx::fillPolygon(gfx::regularPolygon({14.5f, -2.6f}, 2.7f, 8, 0.0f), palette::kText);
+    // meaty end
+    std::vector<Vec2> shape;
+    for (int i = 0; i < 16; ++i) {
+        const float t = 6.2831853f * static_cast<float>(i) / 16.0f;
+        const float x = -4.0f + 10.0f * std::cos(t) * (1.0f + 0.12f * std::cos(t));
+        shape.push_back({x, 8.0f * std::sin(t)});
+    }
+    gfx::fillPolygon(shape, meat.withAlpha(0.7f));
+    gfx::glowPolygon(shape, meat, 1.6f);
+    gfx::line({-9.0f, 3.0f}, {-2.0f, 5.0f}, palette::kText.withAlpha(0.6f), 1.2f);
+    glPopMatrix();
+}
+
+void drawGift(const Pickup& p) {
+    const Color c = pickupColor(p.type);
+    const float swing = 12.0f * std::sin(p.age * 3.2f);
+    const float pulse = 0.75f + 0.25f * std::sin(p.age * 5.0f);
+    gfx::radialGlow({0, 0}, 34.0f, c.withAlpha(0.28f * pulse));
+    glPushMatrix();
+    glRotatef(swing, 0.0f, 0.0f, 1.0f);
+    const std::vector<Vec2> box{{-11, -10}, {11, -10}, {11, 8}, {-11, 8}};
+    gfx::fillPolygon(box, c.withAlpha(0.35f));
+    gfx::glowPolygon(box, c, 1.6f);
+    gfx::fillRect(-12.5f, 3.0f, 25.0f, 5.5f, c.withAlpha(0.6f));  // lid
+    gfx::fillRect(-2.0f, -10.0f, 4.0f, 18.5f, palette::kText.withAlpha(0.85f));  // ribbon
+    // bow
+    for (const float s : {-1.0f, 1.0f}) {
+        const std::vector<Vec2> loop{{0, 8.5f}, {s * 8.0f, 15.0f}, {s * 10.0f, 9.5f}, {s * 3.0f, 8.0f}};
+        gfx::fillPolygon(loop, palette::kText.withAlpha(0.45f));
+        gfx::strokePolygon(loop, palette::kText, 1.4f);
+    }
+    gfx::fillPolygon(gfx::regularPolygon({0, 8.5f}, 2.0f, 6, 0.0f), palette::kText);
+    // badge with the type mark
+    glPushMatrix();
+    glTranslatef(0.0f, -3.0f, 0.0f);
+    gfx::fillPolygon(gfx::regularPolygon({0, 0}, 8.0f, 14, 0.0f), palette::kBackground.withAlpha(0.88f));
+    gfx::strokePolygon(gfx::regularPolygon({0, 0}, 8.0f, 14, 0.0f), c, 1.2f);
+    pickupSymbol(p.type, c);
+    glPopMatrix();
+    glPopMatrix();
+}
+
+}  // namespace
+
+void drawPickups(const World& w) {
+    for (const Pickup& p : w.pickups) {
+        if (!p.alive) continue;
+        glPushMatrix();
+        glTranslatef(p.position.x, p.position.y, 0.0f);
+        if (p.type == PickupType::Drumstick) {
+            drawDrumstick(p);
+        } else {
+            drawGift(p);
+        }
+        glPopMatrix();
     }
 }
 

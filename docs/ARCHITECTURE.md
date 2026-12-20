@@ -39,6 +39,10 @@ calculation, so they belong to `raster_core`.
 | `systems/WaveManager` | Wave table, formation, spawn timer, dive orders |
 | `systems/BossController` | Boss attack patterns |
 | `systems/EnergySystem`, `ScoreSystem` | Resources and scoring |
+| `systems/CoinBoard` | Coin-drop physics: gates, pegs, bins |
+| `systems/Upgrades` | Upgrade catalogue, owned levels, shop offers |
+| `audio/SoundEvents` | Sound queue filled by gameplay, drained by `main.cpp` |
+| `audio/Audio` | Synthesised effects and music, mixer thread (winmm) |
 | `ui/*` | Menu layout, HUD, screens |
 
 There is no inheritance hierarchy and no manual `new`/`delete`: objects are
@@ -49,9 +53,12 @@ plain structs held in `std::vector`.
     MainMenu <--> HowToPlay
         |
         v
-     Playing <--> Paused <--> WaveComplete
-        |  \________________________^ |
-        |   wave cleared              | intermission over -> Playing
+    ModeSelect
+        |            (Boss Rush starts in Shop)
+        v
+     Playing --wave cleared--> WaveComplete --> CoinDrop --> Shop --> Playing (next wave)
+        |  ^
+        |  +--> Paused (also from WaveComplete)
         +--> GameOver   (core destroyed or no lives)
         +--> Victory    (final wave cleared)
 

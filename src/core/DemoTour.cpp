@@ -53,6 +53,8 @@ DemoTour::DemoTour() {
     add(100, [](Game& g) { g.mouseMove({640.0f, 326.0f}); }, "01_start_screen");
     add(70, [](Game& g) { g.activate(ui::ButtonAction::HowToPlay); }, "02_how_to_play");
 
+    add(70, [](Game& g) { g.activate(ui::ButtonAction::Start); }, "14_mode_select");
+
     // Laser: preview while dragging, then the beam.
     add(360, [](Game& g) { g.startRun(); g.mouseMove({620.0f, 500.0f}); });
     add(30, [](Game& g) {
@@ -112,6 +114,20 @@ DemoTour::DemoTour() {
     // Wave complete banner.
     add(420, [](Game& g) { g.keyDown('p'); g.world().startWave(2); refill(g); });
     add(60, [](Game& g) { destroyAll(g); }, "10_wave_complete");
+
+    // Bonus round and shop.
+    add(260, [](Game&) {});
+    add(105, [](Game& g) { g.mouseMove({560.0f, 400.0f}); g.keyDown(' '); }, "15_coin_drop");
+    add(1200, [](Game& g) { g.mouseMove({700.0f, 400.0f}); }, "16_coin_total");
+    add(70, [](Game& g) {
+        g.keyUp(' ');
+        g.keyDown(' ');
+        g.world().bank = 300;
+        g.shop().offers() = {{UpgradeId::RapidLoader, false}, {UpgradeId::WideBeam, false},
+                             {UpgradeId::MirrorShield, false}, {UpgradeId::BulletTime, false}};
+        g.keyDown('1');
+        g.mouseMove({1060.0f, 400.0f});
+    }, "17_shop");
 
     // Boss fight.
     add(520, [](Game& g) {

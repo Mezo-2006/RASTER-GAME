@@ -13,6 +13,8 @@ struct Player {
     float bank = 0.0f;          // visual tilt while strafing, degrees
     float time = 0.0f;          // drives wing and exhaust animation
     float health = config::kPlayerMaxHealth;
+    float maxHealth = config::kPlayerMaxHealth;
+    float speed = config::kPlayerSpeed;
     int lives = config::kPlayerLives;
     float invulnerable = 0.0f;  // seconds of damage immunity left
     float fireCooldown = 0.0f;

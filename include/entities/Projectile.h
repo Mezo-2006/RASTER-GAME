@@ -1,6 +1,8 @@
 #pragma once
 // Projectile.h - straight-flying bullets, both friendly and hostile.
 
+#include <array>
+
 #include "core/Config.h"
 #include "math/Vec2.h"
 
@@ -12,6 +14,9 @@ struct Projectile {
     Vec2 velocity;
     float radius = config::kBulletRadius;
     float damage = 1.0f;
+    int pierce = 0;              // extra enemies this bullet can still pass through
+    std::array<int, 4> hitIds{};  // enemies already hit, so none is hit twice
+    int hits = 0;
     bool fromPlayer = true;
     bool alive = true;
 

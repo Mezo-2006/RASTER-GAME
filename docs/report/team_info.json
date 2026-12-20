@@ -1,12 +1,29 @@
 {
-  "team_name": "",
+  "team_name": "MMH",
   "course": "Computer Graphics",
-  "section": "",
+  "section": "SUNDAY",
   "instructor": "",
   "members": [
-    {"name": "", "id": "", "section": "", "planned_role": "Architecture, rendering, transformations, timing", "actual_contribution": ""},
-    {"name": "", "id": "", "section": "", "planned_role": "Bresenham laser, player controls, basic projectiles", "actual_contribution": ""},
-    {"name": "", "id": "", "section": "", "planned_role": "Midpoint shield, collision detection, energy system", "actual_contribution": ""},
-    {"name": "", "id": "", "section": "", "planned_role": "Bezier missile, enemy waves, HUD and menus", "actual_contribution": ""}
+    {
+      "name": "Mohamed Abdelazim",
+      "id": "2310176516",
+      "section": "CE4",
+      "planned_role": "Architecture, rendering, transformations, timing",
+      "actual_contribution": ""
+    },
+    {
+      "name": "Hashim Loay",
+      "id": "231017822",
+      "section": "CE4",
+      "planned_role": "Bresenham laser, player controls, basic projectiles",
+      "actual_contribution": ""
+    },
+    {
+      "name": "Mohamed Sherif",
+      "id": "231027188",
+      "section": "CE1",
+      "planned_role": "Midpoint shield, collision detection, energy system",
+      "actual_contribution": ""
+    }
   ]
 }
